@@ -4,9 +4,8 @@
  * "Show to all" over the module socket and session markers.
  */
 import { SystemMap, QUALITIES } from "../scene/system.mjs";
-import { Hud } from "../ui/hud.mjs";
+import { Hud, fmtDate } from "../ui/hud.mjs";
 import { MapController } from "../ui/controller.mjs";
-import { translateLive } from "../ui/i18n.mjs";
 import { fmtDuration } from "../ephemeris/ephemeris.mjs";
 import {
   MOD, viewerPlaces, savePlaces, getMarkers, setMarkers, readParty, writeParty, lagBody, loadContacts, worldJd, publishedPlaces, loadThreat
@@ -84,16 +83,21 @@ export class Astrogation extends ApplicationV2 {
       scale: game.settings.get(MOD, "defaultScale") ?? "narrative", quality: QUALITIES.includes(want) ? want : "high"
     }));
     await map.init();
-    if (want === "auto") map.setQuality(autoQuality(map.renderer));
+    // auto: the level this computer settled on before, else a first guess from the GPU; the controller then watches fps
+    if (want === "auto") map.setQuality(QUALITIES.includes(game.settings.get(MOD, "autoLevel")) ? game.settings.get(MOD, "autoLevel") : autoQuality(map.renderer));
     const party = readParty();
     const gm = game.user.isGM;
     const hud = (this.hud = new Hud(this.stage.querySelector(".dsm-hudroot"), map, {
       party: party.body ?? "earth", partyLabel: party.label, partySite: party.site,
-      contacts: await loadContacts(), portraitBase: "", gmToggle: gm, gmTools: gm
+      contacts: await loadContacts(), portraitBase: "", gmToggle: gm, gmTools: gm, pickImage: gm
     }).mount());
-    this.stopTranslate = translateLive(hud.root, game.i18n.lang);
     const host = this.host();
-    const ctl = (this.ctl = new MapController(map, hud, { campaignJd: worldJd(), places: this.withParty(await this.sitesNow(), party), gm, host }));
+    const ctl = (this.ctl = new MapController(map, hud, { campaignJd: worldJd(), places: this.withParty(await this.sitesNow(), party), gm, host,
+      quality: {
+        mode: want, autoLevel: map.quality,
+        onMode: (mode) => game.settings.set(MOD, "quality", mode),
+        onAutoLevel: (level) => game.settings.set(MOD, "autoLevel", level)
+      } }));
     ctl.bind(canvas, this.element);
     ctl.setThreat(loadThreat());
     ctl.refresh();
@@ -177,6 +181,12 @@ export class Astrogation extends ApplicationV2 {
         app.ctl.closeTool();
         app.ctl.action("now");
       },
+      /** Session opening: full screen for everyone, the system, then the party (about 20 s). */
+      opening() {
+        const spec = app.openingSpec();
+        game.socket.emit(`module.${MOD}`, { type: "opening", spec, from: game.user.id });
+        app.runOpening(spec);
+      },
       showall() {
         const view = app.ctl.viewState();
         game.socket.emit(`module.${MOD}`, { type: "show", view, from: game.user.id });
@@ -194,6 +204,13 @@ export class Astrogation extends ApplicationV2 {
         const id = `marker-${foundry.utils.randomID(8)}`;
         await setMarkers([...getMarkers(), { id, name: String(label).slice(0, 60), summary: "", anchor }]);
       },
+      /** Site editor: choose the image with Foundry's file browser. */
+      pickimage() {
+        const input = app.element?.querySelector(".dsm-editor [name=image]");
+        if (!input) return;
+        const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+        new FP({ type: "image", current: input.value, callback: (path) => { input.value = path; input.dispatchEvent(new Event("change", { bubbles: true })); } }).render(true);
+      },
       async removemarker(id) { await setMarkers(getMarkers().filter((m) => m.id !== id)); }
     };
   }
@@ -203,6 +220,20 @@ export class Astrogation extends ApplicationV2 {
     if (ep.kind === "body") return { label: ep.id === "sun" ? "Sol" : BODY[ep.id]?.name ?? ep.id, body: lagBody(ep.id), site: null };
     const p = ep.place, body = siteLevel(p.anchor) === "planet" ? lagBody(p.anchor.body) : null;
     return { label: p.name, body, site: p.id };
+  }
+
+  /** What every client needs for the opening (each one only shows what its user may see). */
+  openingSpec() {
+    const party = readParty(), jd = worldJd(), d = fmtDate(jd);
+    return { jd, title: "DSC Astrogation", subtitle: `Solar System · ${d.date} · ${d.time}`, partyLabel: party.label, partyBody: party.body ?? null, partySite: party.site ?? null };
+  }
+
+  async runOpening(spec) {
+    if (!this.ctl) return;
+    if (!this._restore) this.toggleFull();
+    let volume = 0.5;
+    try { volume = game.settings.get("core", "globalInterfaceVolume"); } catch { /* default */ }
+    await this.ctl.opening({ ...spec, volume });
   }
 
   toggleFull() {
@@ -224,7 +255,6 @@ export class Astrogation extends ApplicationV2 {
   teardown() {
     cancelAnimationFrame(this.raf);
     this.resizer?.disconnect();
-    this.stopTranslate?.();
     this.ctl?.stop?.();
     this.map?.dispose();
     this.map = this.hud = this.ctl = null;

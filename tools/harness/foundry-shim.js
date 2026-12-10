@@ -77,6 +77,8 @@
   settings.set("darkstar-solar-line.public", { v: 1, state: "none", rev: 1, data: {} });
   settings.set("darkstar-solar-line.privateUser", { impact: 0, note: "GM's private schedule: the map must never read this" });
   window.__slReads = [];
+  if (qs.get("autolevel")) settings.set("darkstar-system-map.autoLevel", qs.get("autolevel"));
+  settings.set("core.globalInterfaceVolume", 0.5);
   settings.set(`${CS}.partyPlace`, { label: "DSC Mars Orbit Base", body: "mars", site: "dsc-mars-orbit-base", fromScene: false });
   const contacts = window.__contacts = (window.__seedContacts ?? []);
   const lang = qs.get("lang") ?? "en";

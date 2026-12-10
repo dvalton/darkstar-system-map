@@ -1,6 +1,6 @@
 /**
  * Boots the real bundle in Chrome inside the Foundry stand-in (tools/harness), as GM or player, and runs a script.
- * node tools/harness/run.mjs <out-dir> [scenario...]   scenarios: gm, player, pt, flow
+ * node tools/harness/run.mjs <out-dir> [scenario...]   scenarios: gm, player, pt, flow, threat, measure
  */
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 const ROOT = resolve("."), CS = resolve("../darkstar-campaign-setting");
 const out = process.argv[2] ?? "captures/harness";
-const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow", "threat", "measure"];
+const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow", "threat", "measure", "opening", "auto", "figures"];
 mkdirSync(out, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
 const server = createServer((req, res) => {
@@ -117,15 +117,17 @@ for (const s of scenarios) {
     await page.close();
   }
   if (s === "pt") {
+    // a player whose Foundry is in Portuguese: the map stays in English, with no Portuguese anywhere
     const { page, errors } = await open("user=gm&lang=pt-BR");
     await page.waitForTimeout(4000);
-    assert.ok(await page.isVisible(".dsm-rail button:text('Traçar rota')"));
-    assert.ok(await page.isVisible(".window-title:text('Astrogation')"));
+    assert.ok(await page.isVisible(".dsm-rail button:text('Plot course')"));
     await app(page, () => __app.ctl.openTool("planner", "jupiter"));
     await page.waitForTimeout(500);
-    await page.screenshot({ path: `${out}/pt-planner.png` });
-    assert.ok(await page.isVisible(".dsm-tool :text('Viagem')"));
-    ok("Portuguese interface (rail, planner)");
+    await page.screenshot({ path: `${out}/pt-client-english.png` });
+    const text = await app(page, () => document.querySelector("#dsm-astrogation").innerText);
+    const pt = ["Traçar", "Viagem", "Régua", " dias", "Chegada", "Contatos", "Buscar", "Marte", "Mostrar"].filter((w) => text.includes(w));
+    assert.deepEqual(pt, []);
+    ok("client in Portuguese: the map shows English only");
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -209,6 +211,81 @@ for (const s of scenarios) {
     await page.waitForTimeout(3500);
     const tr = await app(page, () => [__app.map.track, __app.map.tween?.id, __app.hud.selectedPlace?.id]); assert.equal(tr[2], "luna-one", JSON.stringify(tr)); assert.ok(["moon", "earth"].includes(tr[0] ?? tr[1]), JSON.stringify(tr));
     ok("API for the Contact Index and the Photon Clock: measure, lag, focus (View on map)");
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+}
+for (const s of scenarios) {
+  if (s === "opening") {
+    const { page, errors } = await open("user=gm&sl=1", { width: 1440, height: 860 });
+    await page.waitForTimeout(3000);
+    await page.click('[data-host="opening"]');
+    const sent = await app(page, () => window.__sent?.at(-1));
+    assert.equal(sent.type, "opening"); assert.equal(sent.spec.partySite, "dsc-mars-orbit-base");
+    await page.waitForTimeout(1600);
+    await page.screenshot({ path: `${out}/opening-1-card.png` });
+    assert.ok(await page.isVisible(".dsm-opening h1:text('DSC Astrogation')"));
+    assert.ok(await app(page, () => document.querySelector(".dsm-window").classList.contains("is-full")));
+    await page.waitForTimeout(5000);
+    await page.screenshot({ path: `${out}/opening-2-system.png` });
+    assert.match(await app(page, () => document.querySelector(".dsm-third").textContent), /^Stranglet · Approach/);
+    await page.waitForTimeout(12000);
+    await page.screenshot({ path: `${out}/opening-3-party.png` });
+    assert.match(await app(page, () => document.querySelector(".dsm-third").textContent), /^Party · DSC Mars Orbit Base/);
+    await page.waitForTimeout(4500);
+    const end = await app(page, () => ({ overlay: !!document.querySelector(".dsm-opening"), dossier: document.querySelector(".dsm-dossier:not(.dsm-tool) h2")?.textContent, track: __app.map.track }));
+    assert.deepEqual(end, { overlay: false, dossier: "DSC Mars Orbit Base", track: "site:dsc-mars-orbit-base" });
+    await page.screenshot({ path: `${out}/opening-4-end.png` });
+    ok("session opening (GM): title card, the system with the threat line, the party's world and site, dossier; full screen; sent to players");
+    assert.deepEqual(errors, []);
+    await page.close();
+    const pl = await open("user=player", { width: 1280, height: 760 });
+    await pl.page.waitForTimeout(2000);
+    await app(pl.page, (spec) => window.__socket({ type: "opening", spec }), sent.spec);
+    await pl.page.waitForTimeout(2500);
+    assert.ok(await pl.page.isVisible(".dsm-opening"));
+    await pl.page.keyboard.press("Escape");
+    await pl.page.waitForTimeout(2500);
+    const pe = await app(pl.page, () => ({ overlay: !!document.querySelector(".dsm-opening"), dossier: document.querySelector(".dsm-dossier:not(.dsm-tool) h2")?.textContent }));
+    assert.deepEqual(pe, { overlay: false, dossier: "DSC Mars Orbit Base" });
+    ok("player: the opening plays when the GM starts it; Esc skips straight to the party");
+    assert.deepEqual(pl.errors, []);
+    await pl.page.close();
+  }
+  if (s === "auto") {
+    const { page, errors } = await open("user=gm&autolevel=high", { width: 1600, height: 950 });
+    const start = await app(page, () => __app.map.quality);
+    assert.equal(start, "high");
+    await page.waitForFunction(() => __app.map.quality !== "high", null, { timeout: 90000 });
+    const st = await app(page, () => ({ q: __app.map.quality, saved: __settings.get("darkstar-system-map.autoLevel"), label: document.querySelector("[data-qlabel]").textContent, fps: document.querySelector("[data-fps]").textContent }));
+    assert.notEqual(st.q, "high"); assert.equal(st.saved, st.q); assert.match(st.label, /^Auto · /);
+    ok(`slow computer (software rendering): auto stepped down to ${st.q} and remembered it (label "${st.label}", ${st.fps} fps)`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  if (s === "figures") {
+    const { page, errors } = await open("user=gm", { width: 1440, height: 860 });
+    await page.waitForTimeout(2500);
+    for (const id of ["helios-habitat", "tycho", "the-spire"]) {
+      await app(page, (x) => __app.ctl.action("site", x), id);
+      await page.waitForTimeout(3500);
+      assert.ok(await page.isVisible(".dsm-dossier .dsm-fig svg.dsm-schem"), id);
+      await page.screenshot({ path: `${out}/figure-${id}.png` });
+    }
+    await page.click('[data-host="editsite"]');
+    await page.waitForTimeout(400);
+    assert.ok(await page.isVisible('.dsm-editor [data-host="pickimage"]'));
+    await page.fill('.dsm-editor [name="image"]', "modules/darkstar-system-map/assets/textures/mars.webp");
+    await page.dispatchEvent('.dsm-editor [name="image"]', "change");
+    await page.click('[data-tact="editsave"]');
+    await page.waitForTimeout(800);
+    await app(page, () => __app.ctl.action("site", "the-spire"));
+    await page.waitForTimeout(1500);
+    assert.ok(await page.isVisible(".dsm-dossier .dsm-fig img"));
+    await page.screenshot({ path: `${out}/figure-gm-image.png` });
+    const pub = await app(page, () => game.journal.find((j) => j.getFlag("darkstar-system-map", "astrogation") === "public").pages[0].getFlag("darkstar-system-map", "data").places.find((p) => p.id === "the-spire").image);
+    assert.match(pub, /mars\.webp$/);
+    ok("site drawings by kind; the GM's image replaces the drawing and is published to players");
     assert.deepEqual(errors, []);
     await page.close();
   }

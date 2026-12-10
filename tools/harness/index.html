@@ -22,7 +22,10 @@
 <script type="module">
   const q = new URLSearchParams(location.search);
   const lang = q.get("lang") ?? "en";
-  window.__lang = await (await fetch(`/modules/darkstar-system-map/lang/${lang}.json`)).json();
+  // like Foundry: the client's language when the module ships it, otherwise English
+  const langs = (await (await fetch("/modules/darkstar-system-map/module.json")).json()).languages;
+  const file = (langs.find((l) => l.lang === lang) ?? langs.find((l) => l.lang === "en")).path;
+  window.__lang = await (await fetch(`/modules/darkstar-system-map/${file}`)).json();
   const seed = (await (await fetch("/modules/darkstar-campaign-setting/data/contacts-seed.json")).json()).contacts;
   const where = { "senator-marco-delgado": ["Mars Central Station", "mars", "mars-central-station"], holt: ["Andromeda Station", "earth", "andromeda-station"], "james-okoye": ["Helios O'Neill Habitat", null, "helios-habitat"] };
   window.__contacts.push(...seed.map((c) => ({ ...c, tier: 2, place: where[c.id] ? { label: where[c.id][0], body: where[c.id][1], site: where[c.id][2] } : c.place })));

@@ -8,9 +8,14 @@ import { siteLevel, forPlayers } from "../data/sites.mjs";
 import { lightRuler, planRoute, PROFILES } from "../ephemeris/navigation.mjs";
 import { ROUTES } from "../data/routes.mjs";
 import { newSite, readEditor, formValues } from "./editor.mjs";
+import { AutoQuality } from "./autoquality.mjs";
+import { tone } from "./sound.mjs";
+
+/** The quality button cycles through these; "auto" watches the frame rate. */
+export const QUALITY_MODES = ["auto", "low", "medium", "high"];
 
 export class MapController {
-  constructor(map, hud, { campaignJd, places = [], gm = false, routes = ROUTES, host = null, onFrame } = {}) {
+  constructor(map, hud, { campaignJd, places = [], gm = false, routes = ROUTES, host = null, onFrame, quality = null } = {}) {
     this.map = map;
     this.hud = hud;
     this.campaignJd = campaignJd ?? map.jd;
@@ -24,6 +29,9 @@ export class MapController {
     this.preview = null;
     this.onFrame = onFrame;
     this.fps = { frames: 0, t: 0, value: 0 };
+    // quality: { mode: "auto" | level, onMode(mode), onAutoLevel(level) } from the host; none in the stand-alone page
+    this.qualityHost = quality;
+    this.auto = quality?.mode === "auto" ? this.autoQuality(map.quality) : null;
     hud.onAction = (type, data) => this.action(type, data);
     map.on((type, id) => {
       if (type !== "focus") return;
@@ -278,6 +286,7 @@ export class MapController {
         hud.openThreatDossier();
         break;
       case "toolclose": this.closeTool(); break;
+      case "openingskip": this.skipOpening(); break;
       case "pick": if (t) { t.picking = t.picking === data ? null : data; hud.renderTool(t); } break;
       case "swap": if (t) { [t.from, t.to] = [t.to, t.from]; this.compute(); } break;
       case "profile":
@@ -310,7 +319,14 @@ export class MapController {
       case "now": this.followWorld = true; this.playing = false; this.stopPreview(); this.setDate(this.campaignJd); break;
       case "play": this.followWorld = false; this.stopPreview(); this.playing = !this.playing; this.refresh(); break;
       case "speed": this.speed = (this.speed + 1) % SPEEDS.length; this.refresh(); break;
-      case "quality": map.setQuality(QUALITIES[(QUALITIES.indexOf(map.quality) + 1) % QUALITIES.length]); this.refresh(); break;
+      case "quality": {
+        const mode = QUALITY_MODES[(QUALITY_MODES.indexOf(this.auto ? "auto" : map.quality) + 1) % QUALITY_MODES.length];
+        this.auto = mode === "auto" ? this.autoQuality(this.qualityHost?.autoLevel ?? "high") : null;
+        map.setQuality(mode === "auto" ? this.auto.level : mode);
+        this.qualityHost?.onMode?.(mode);
+        this.refresh();
+        break;
+      }
     }
   }
 
@@ -327,7 +343,12 @@ export class MapController {
     this.refresh();
   }
 
-  refresh() { this.hud.refresh({ playing: this.playing, speed: this.speed, quality: this.map.quality }); }
+  refresh() { this.hud.refresh({ playing: this.playing, speed: this.speed, quality: this.map.quality, auto: !!this.auto }); }
+
+  /** Start watching the frame rate from a level; a step down changes the scene and is remembered by the host. */
+  autoQuality(level) {
+    return new AutoQuality({ level, onChange: (l) => { this.map.setQuality(l); this.qualityHost?.onAutoLevel?.(l); this.refresh(); } });
+  }
 
   /** Pointer and keyboard on the canvas: a click (not a drag) on a body flies to it (or picks it). */
   bind(canvas, keyTarget = globalThis) {
@@ -343,10 +364,74 @@ export class MapController {
     keyTarget.addEventListener("keydown", (e) => {
       if (e.target?.closest?.("input, textarea, select")) return;
       if (e.key === "/") { this.hud.searchInput?.focus(); e.preventDefault(); return; }
+      if (e.key === "Escape" && this.openingRun) { this.skipOpening(); e.preventDefault(); return; }
+      if (this.openingRun) return; // the opening has the controls until it ends
       if (e.key === "Escape") { this.action("back"); e.preventDefault(); }
       else if (e.key === "Home") this.action("focus", "sun");
       else if (e.key === " ") { this.action("play"); e.preventDefault(); }
     });
+  }
+
+  /* ------------------------------------------------------------------ session opening */
+  /**
+   * About 20 s for the table: title card over the whole system (pulling in from deep space, slowly turning), the
+   * threat if one is published, then a flight to the party's world and its site, with a soft tone at the start and on
+   * landing. Anyone can skip it (click or Esc). Uses only what this user may already see.
+   * spec: { jd, title, subtitle, partyLabel, partyBody, partySite, volume }
+   */
+  opening(spec = {}) {
+    this.skipOpening(false);
+    const map = this.map, hud = this.hud;
+    if (this.tool) this.closeTool();
+    this.playing = false; this.followWorld = false;
+    if (Number.isFinite(spec.jd)) this.setDate(spec.jd);
+    if (map.scale !== "narrative") map.setScale("narrative");
+    hud.closeDossier();
+    const site = spec.partySite && this.places[spec.partySite]?.name ? this.places[spec.partySite] : null;
+    const body = map.bodies.has(spec.partyBody) ? spec.partyBody : site?.anchor?.body && map.bodies.has(site.anchor.body) ? site.anchor.body : null;
+    const end = site ? `site:${site.id}` : body ?? "sun";
+    const d = map.viewDistance("sun"), lift = 0.42;
+    map.setView({ target: "sun", offset: map.camera.position.clone().set(0, Math.sin(lift) * d * 4.5, Math.cos(lift) * d * 4.5) });
+    map.focus("sun", { duration: 7, distance: d * 1.05 });
+    map.controls.autoRotate = true; map.controls.autoRotateSpeed = 0.35;
+    hud.showOpening({ title: spec.title ?? "DSC Astrogation", subtitle: spec.subtitle ?? "" });
+    tone("open", spec.volume);
+    const threat = this.threat ? hud.threatLine(map.jd) : "";
+    const steps = [
+      [3.6, () => hud.openingLine(threat ? `Stranglet · ${threat}` : "The Solar System", !!threat)],
+      [8.5, () => { map.controls.autoRotate = false; if (body) { map.focus(body); hud.openingLine(map.bodies.get(body)?.def?.name ?? body); } }],
+      [13.5, () => { if (site) map.focus(end); }],
+      [17, () => {
+        if (site) hud.openDossier(site); else if (body) hud.openBodyDossier(body);
+        hud.openingLine(spec.partyLabel ? `Party · ${spec.partyLabel}` : "", true);
+        tone("land", spec.volume);
+      }],
+      [20.5, () => this.skipOpening(false)]
+    ];
+    const run = (this.openingRun = { timers: [], end, site, body, resolve: null });
+    // Esc skips wherever the focus is (and doesn't reach Foundry, which would close the window)
+    run.key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); this.skipOpening(); } };
+    globalThis.addEventListener?.("keydown", run.key, true);
+    const done = new Promise((resolve) => { run.resolve = resolve; });
+    for (const [t, f] of steps) run.timers.push(setTimeout(() => { if (this.openingRun === run) f(); }, (this.openingScale ?? 1) * t * 1000));
+    this.refresh();
+    return done;
+  }
+
+  /** End the opening now (skip = jump straight to the party). */
+  skipOpening(jump = true) {
+    const run = this.openingRun;
+    if (!run) return;
+    this.openingRun = null;
+    for (const t of run.timers) clearTimeout(t);
+    globalThis.removeEventListener?.("keydown", run.key, true);
+    this.map.controls.autoRotate = false;
+    if (jump) {
+      this.map.focus(run.end, { duration: 1.2 });
+      if (run.site) this.hud.openDossier(run.site); else if (run.body) this.hud.openBodyDossier(run.body);
+    }
+    this.hud.hideOpening();
+    run.resolve?.();
   }
 
   /** One frame: advance the clock (or the trip preview), draw, label, count frames. */
@@ -363,6 +448,7 @@ export class MapController {
       this.setDateQuiet(this.map.jd + SPEEDS[this.speed][0] * dt, dt);
     }
     this.map.render(dt);
+    this.auto?.frame(dt);
     this.hud.update();
     const f = this.fps;
     f.frames++; f.t += dt;

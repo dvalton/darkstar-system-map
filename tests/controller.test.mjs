@@ -4,7 +4,6 @@ import { MapController } from "../src/ui/controller.mjs";
 import { readEditor, newSite } from "../src/ui/editor.mjs";
 import { PLACES } from "../src/data/places.mjs";
 import { forPlayers } from "../src/data/sites.mjs";
-import { translate } from "../src/ui/i18n.mjs";
 
 /** Just enough of the scene and the HUD for the controller's own rules. */
 function fakes() {
@@ -73,17 +72,6 @@ test("site editor: new sites get a unique id from their name; fields are clamped
   assert.equal(l.anchor.of, "sun");
 });
 
-test("interface translation: phrases and composed lines in Portuguese, names untouched, English unchanged", () => {
-  assert.equal(translate("Plot course", "pt-BR"), "Traçar rota");
-  assert.equal(translate("18.0 days", "pt-BR"), "18.0 dias");
-  assert.equal(translate(" · View ", "pt-BR"), " · Vista ");
-  assert.equal(translate("Contacts on Mars", "pt-BR"), "Contatos em Mars");
-  assert.equal(translate("one way from DSC Mars Orbit Base · 41 min 42 s round trip", "pt-BR"), "ida a partir de DSC Mars Orbit Base · 41 min 42 s ida e volta");
-  assert.equal(translate(" Arrival · 29 DEC 2527 ", "pt-BR"), " Chegada · 29 DEZ 2527 ");
-  assert.equal(translate("Mars Central Station", "pt-BR"), "Mars Central Station");
-  assert.equal(translate("Plot course", "en"), "Plot course");
-});
-
 test("measure: another module opens the ruler or the planner between two endpoints, at its date and acceleration", () => {
   const { map, hud } = fakes();
   map.bodies.set("jupiter", {});
@@ -109,4 +97,51 @@ test("threat: the controller hands the published forecast to the scene and the H
   assert.deepEqual([scene, shown], [{ state: "none" }, { state: "none" }]);
   ctl.setThreat(null);
   assert.deepEqual([scene, shown], [null, null]);
+});
+
+test("quality button cycles Auto → Low → Medium → High; auto steps down on its own and the host remembers", () => {
+  const { map, hud } = fakes();
+  map.quality = "high";
+  map.setQuality = (q) => { map.quality = q; };
+  const modes = [], levels = [];
+  let label = null;
+  hud.refresh = (o) => { label = o.auto ? `Auto · ${o.quality}` : o.quality; };
+  const ctl = new MapController(map, hud, { places: PLACES, quality: { mode: "auto", autoLevel: "high", onMode: (m) => modes.push(m), onAutoLevel: (l) => levels.push(l) } });
+  assert.ok(ctl.auto);
+  for (let t = 0; t < 9; t += 1 / 20) ctl.auto.frame(1 / 20);
+  assert.equal(map.quality, "medium"); assert.deepEqual(levels, ["medium"]); assert.equal(label, "Auto · medium");
+  ctl.action("quality"); assert.deepEqual([modes.at(-1), map.quality, ctl.auto], ["low", "low", null]);
+  ctl.action("quality"); ctl.action("quality"); assert.equal(map.quality, "high");
+  ctl.action("quality"); assert.equal(modes.at(-1), "auto"); assert.ok(ctl.auto); assert.equal(label, "Auto · high");
+  assert.equal(new MapController(map, hud, { places: PLACES }).auto, null, "stand-alone page: manual");
+});
+
+test("session opening: whole system, the party's world, its site and dossier; skippable; players never get a hidden site", async () => {
+  const run = async (gm, spec, skipAt) => {
+    const { map, hud, calls } = fakes();
+    const lines = [];
+    Object.assign(map, { viewDistance: () => 100, controls: {}, camera: { position: { clone: () => ({ set: () => ({}) }) } }, setView: (v) => calls.push(["view", v.target]) });
+    Object.assign(hud, { showOpening: (o) => calls.push(["card", o.title]), openingLine: (t) => lines.push(t), hideOpening: () => calls.push(["end"]), threatLine: () => "" });
+    const ctl = new MapController(map, hud, { places: PLACES, gm, routes: [] });
+    ctl.openingScale = 0.002; // 20 s → 40 ms
+    const done = ctl.opening(spec);
+    if (skipAt != null) { await new Promise((r) => setTimeout(r, skipAt)); ctl.skipOpening(); }
+    await done;
+    return { calls, lines, ctl, map };
+  };
+  const spec = { jd: 2600100, partyLabel: "DSC Mars Orbit Base", partyBody: "mars", partySite: "dsc-mars-orbit-base", volume: 0 };
+  let r = await run(false, spec);
+  const seq = r.calls.map((c) => c.join(":"));
+  for (const step of ["view:sun", "focus:sun", "card:DSC Astrogation", "focus:mars", "focus:site:dsc-mars-orbit-base", "dossier:dsc-mars-orbit-base", "end"]) assert.ok(seq.includes(step), step);
+  assert.ok(seq.indexOf("focus:mars") < seq.indexOf("focus:site:dsc-mars-orbit-base") && seq.indexOf("dossier:dsc-mars-orbit-base") < seq.indexOf("end"));
+  assert.equal(r.map.jd, 2600100); assert.equal(r.ctl.openingRun, null);
+  assert.ok(r.lines.includes("Party · DSC Mars Orbit Base"));
+  // a hidden party site: players fly to the world only
+  r = await run(false, { ...spec, partySite: "prophets-cathedral", partyBody: "earth" });
+  assert.ok(!r.calls.some(([k, v]) => String(v).includes("prophets-cathedral")));
+  assert.ok(r.calls.some(([k, v]) => k === "focus" && v === "earth"));
+  // skip: straight to the party
+  r = await run(true, spec, 5);
+  const s2 = r.calls.map((c) => c.join(":"));
+  assert.equal(s2.at(-1), "end"); assert.ok(s2.includes("dossier:dsc-mars-orbit-base"));
 });

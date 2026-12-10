@@ -10,6 +10,7 @@ import { PROFILES } from "../ephemeris/navigation.mjs";
 import { editorHtml } from "./editor.mjs";
 import { BODY_INFO } from "../data/places.mjs";
 import { threatAt } from "../data/threat.mjs";
+import { schematic, siteKind } from "./schematics.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -72,8 +73,9 @@ function whereText(a, bodyName) {
 }
 
 export class Hud {
-  constructor(root, map, { party = "mars", partyLabel = "Mars", partySite = null, contacts = [], portraitBase = "assets/portraits/", gmToggle = false, gmTools = false } = {}) {
+  constructor(root, map, { party = "mars", partyLabel = "Mars", partySite = null, contacts = [], portraitBase = "assets/portraits/", gmToggle = false, gmTools = false, pickImage = false } = {}) {
     this.root = root;
+    this.pickImage = pickImage; // the host has a file browser for site images
     this.map = map;
     this.party = party;
     this.partyLabel = partyLabel;
@@ -108,6 +110,7 @@ export class Hud {
         </div>
         <div class="dsm-meta">
           <span class="is-party">Party <b>${esc(this.partyLabel)}</b></span>
+          ${this.gmTools ? `<button type="button" class="dsm-chipbtn is-amber" data-host="opening" title="Session opening: full screen for everyone, the system, then the party (about 20 s)">${icon("play")}Opening</button>` : ""}
           ${this.gmTools ? `<button type="button" class="dsm-chipbtn is-amber" data-host="showall" title="Send this view to every player">${icon("cast")}Show to all</button>` : ""}
           ${this.gmToggle ? `<button type="button" class="dsm-chipbtn" data-gm aria-pressed="false" title="${this.gmTools ? "Switch between your view and what players see" : "Preview what the GM sees"}">${icon("eye")}GM view</button>` : ""}
           <div class="dsm-seg" role="group" aria-label="Scale">
@@ -263,7 +266,7 @@ export class Hud {
   }
 
   /** Date, scale, play state and lag: everything that changes with the clock or a setting. */
-  refresh({ playing = false, speed = 1, quality = this.map.quality } = {}) {
+  refresh({ playing = false, speed = 1, quality = this.map.quality, auto = false } = {}) {
     this.lag = {};
     const site = this.partySite && this.places.find((p) => p.id === this.partySite);
     const from = site && siteLevel(site.anchor) === "system" ? heliocentric(site.anchor, this.map.jd) : position(this.party ?? "earth", this.map.jd);
@@ -279,7 +282,7 @@ export class Hud {
     play.setAttribute("aria-pressed", String(playing));
     play.setAttribute("aria-label", playing ? "Pause time" : "Run time");
     this.root.querySelector("[data-speed]").textContent = SPEEDS[speed][1];
-    this.root.querySelector("[data-qlabel]").textContent = QUALITY_LABEL[quality];
+    this.root.querySelector("[data-qlabel]").textContent = auto ? `Auto · ${QUALITY_LABEL[quality]}` : QUALITY_LABEL[quality];
     if (!this.dossierEl.hidden) this.selectedThreat ? this.renderThreatDossier() : this.selectedPlace ? this.renderDossier(this.selectedPlace) : this.selectedBody && this.renderBodyDossier(this.selectedBody);
   }
 
@@ -489,6 +492,40 @@ export class Hud {
     this.renderDossier(place);
   }
 
+  /* ------------------------------------------------------------------ session opening */
+  showOpening({ title, subtitle }) {
+    this.hideOpening();
+    const el = (this.openingEl = document.createElement("div"));
+    el.className = "dsm-opening";
+    el.innerHTML = `<div class="dsm-bar is-top"></div><div class="dsm-bar is-bottom"></div>
+      <div class="dsm-card"><p class="dsm-card-k">DSC Field Kit</p><h1>${esc(title)}</h1><p class="dsm-card-s">${esc(subtitle)}</p></div>
+      <div class="dsm-third"></div><button type="button" class="dsm-skip" data-skip>Skip ›</button>`;
+    el.addEventListener("click", () => this.onAction?.("openingskip"));
+    this.root.append(el);
+    this.root.classList.add("is-opening", "is-opening-card");
+    requestAnimationFrame(() => el.classList.add("is-on"));
+  }
+
+  /** The line in the lower third (empty clears it). */
+  openingLine(text, alert = false) {
+    const el = this.openingEl;
+    if (!el) return;
+    el.classList.add("is-past-card");
+    this.root.classList.remove("is-opening-card");
+    const third = el.querySelector(".dsm-third");
+    third.classList.remove("is-in");
+    setTimeout(() => { third.textContent = text ?? ""; third.classList.toggle("is-alert", alert && /^Stranglet/.test(text ?? "")); if (text) third.classList.add("is-in"); }, 250);
+  }
+
+  hideOpening() {
+    const el = this.openingEl;
+    this.openingEl = null;
+    this.root.classList.remove("is-opening", "is-opening-card");
+    if (!el) return;
+    el.classList.remove("is-on");
+    setTimeout(() => el.remove(), 700);
+  }
+
   /* ------------------------------------------------------------------ threat (Solar Line, published forecast) */
   setThreat(threat) {
     this.threat = threat;
@@ -593,6 +630,7 @@ export class Hud {
         <button type="button" class="dsm-close" data-close aria-label="Close dossier">${icon("x")}</button>
       </header>
       <div class="dsm-db">
+        <figure class="dsm-fig">${place.image ? `<img src="${esc(place.image)}" alt="" loading="lazy">` : schematic(siteKind(place), place.id)}</figure>
         <dl class="dsm-data">
           ${place.population ? `<div class="dsm-row"><dt>Population</dt><dd>${esc(place.population)}</dd></div>` : ""}
           <div class="dsm-row"><dt>Position</dt><dd>${esc(whereText(a, bname))}</dd></div>
@@ -790,7 +828,7 @@ export class Hud {
         <h2>${esc(st.isNew ? "New site" : st.draft.name)}</h2>
         <button type="button" class="dsm-close" data-tact="toolclose" aria-label="Close">${icon("x")}</button>
       </header>
-      <div class="dsm-db">${editorHtml(st.draft, { bodies, isNew: st.isNew })}
+      <div class="dsm-db">${editorHtml(st.draft, { bodies, isNew: st.isNew, pickImage: !!this.pickImage })}
         <p class="dsm-hint">Changes show on the map as you make them; players see nothing until you save.</p></div>
       <footer class="dsm-df">
         <button type="button" class="dsm-btn is-primary" data-tact="editsave">${icon("check")}Save</button>

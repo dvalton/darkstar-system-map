@@ -235,3 +235,15 @@ test("migration: the old Helious site becomes Helios between Earth and Mars, and
   assert.ok(store.publishedPlaces().some((p) => p.id === "helios-habitat"));
   assert.equal(await store.migrate(), false, "once");
 });
+
+test("migration 1.0: sites saved before 1.0 get their kind; a GM's own sites and choices are kept", async () => {
+  const master = await store.loadPlaces();
+  await store.savePlaces(master.map(({ kind, ...p }) => (p.id === "tycho" ? { ...p, kind: "station" } : p)).concat({ id: "mine", name: "Mine", anchor: { type: "orbit", body: "mars" }, visibility: "revealed", summary: "" }));
+  assert.equal(await store.migrate(), true);
+  const now = await store.loadPlaces();
+  assert.equal(now.find((p) => p.id === "luna-one").kind, "dome");
+  assert.equal(now.find((p) => p.id === "tycho").kind, "station", "the GM's choice stays");
+  assert.equal(now.find((p) => p.id === "mine").kind, undefined);
+  assert.equal(await store.migrate(), false);
+  assert.ok(store.normalizePlace({ id: "x", kind: "ring", image: "a.webp" }).image === "a.webp");
+});

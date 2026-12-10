@@ -30,6 +30,7 @@ const clone = (v) => (globalThis.structuredClone ? structuredClone(v) : JSON.par
 
 export function registerSettings() {
   const s = (key, o) => game.settings.register(MOD, key, o);
+  s("autoLevel", { scope: "client", config: false, type: String, default: "" }); // where "auto" settled on this computer
   s("quality", { name: "DSM.Setting.quality", hint: "DSM.Setting.qualityHint", scope: "client", config: true, type: String, default: "auto",
     choices: { auto: "DSM.Quality.auto", low: "DSM.Quality.low", medium: "DSM.Quality.medium", high: "DSM.Quality.high" } });
   s("autoOpen", { name: "DSM.Setting.autoOpen", hint: "DSM.Setting.autoOpenHint", scope: "client", config: true, type: Boolean, default: true });
@@ -48,7 +49,7 @@ export function normalizePlace(p = {}) {
     id: String(p.id || foundryRandomId()), name: String(p.name ?? "Unnamed site"), faction: String(p.faction ?? "other"),
     anchor: { ...(p.anchor ?? { type: "none", body: "earth" }) }, visibility: vis, summary: String(p.summary ?? "")
   };
-  for (const k of ["population", "gmNote"]) if (p[k]) out[k] = String(p[k]);
+  for (const k of ["population", "gmNote", "kind", "image"]) if (p[k]) out[k] = String(p[k]);
   if (p.proposed) out.proposed = true;
   if (Array.isArray(p.contacts) && p.contacts.length) out.contacts = p.contacts.map(String);
   return out;
@@ -154,18 +155,23 @@ const RENAMED = { "helious-habitat": { id: "helios-habitat", from: "Helious O'Ne
 export async function migrate() {
   if (!isLeadGM()) return false;
   const list = await loadPlaces();
-  if (!list.some((p) => RENAMED[p.id])) return false;
-  // Helios was once also a DSC station at Venus: the GM settled it as the habitat between Earth and Mars.
-  const merged = list.filter((p) => !(p.id === "helios-habitat" && p.anchor?.body === "venus"));
-  const next = merged.map((p) => {
-    const r = RENAMED[p.id];
-    return r ? { ...p, id: r.id, name: p.name === r.from ? r.name : p.name } : p;
-  });
-  await savePlaces(next);
-  const party = readParty();
-  const r = party?.site && RENAMED[party.site];
-  if (r) await writeParty({ ...party, site: r.id, label: party.label === r.from ? r.name : party.label });
-  return true;
+  let next = list, changed = false;
+  if (list.some((p) => RENAMED[p.id])) {
+    // Helios was once also a DSC station at Venus: the GM settled it as the habitat between Earth and Mars.
+    next = next.filter((p) => !(p.id === "helios-habitat" && p.anchor?.body === "venus")).map((p) => {
+      const r = RENAMED[p.id];
+      return r ? { ...p, id: r.id, name: p.name === r.from ? r.name : p.name } : p;
+    });
+    changed = true;
+    const party = readParty();
+    const r = party?.site && RENAMED[party.site];
+    if (r) await writeParty({ ...party, site: r.id, label: party.label === r.from ? r.name : party.label });
+  }
+  // 1.0: setting sites learn their kind (the dossier's drawing); the GM's own edits stay
+  const kinds = Object.fromEntries(PLACES.map((p) => [p.id, p.kind]));
+  next = next.map((p) => (!p.kind && kinds[p.id] ? ((changed = true), { ...p, kind: kinds[p.id] }) : p));
+  if (changed) await savePlaces(next);
+  return changed;
 }
 
 /** What this user may see: the GM's master list, or the published copy. */

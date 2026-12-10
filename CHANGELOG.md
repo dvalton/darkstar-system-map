@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0
+
+The finished map.
+
+- **English only.** The Portuguese translation is gone: everything appears in English for everyone, whatever language each player's Foundry uses. Text follows international English spelling.
+- **Session opening.** A GM button (and `api.opening()`) plays about 20 seconds on every map, full screen: title card with the campaign date, the whole system with the threat if a forecast is published, a flight to the party's world and site, and a soft tone at the start and on arrival. Click or Esc skips it. Players only see what they may see.
+- **Auto quality that watches the frame rate.** "Auto" now steps down a level when the map runs under 30 frames per second, and remembers where it settled on each computer. The quality button cycles Auto, Low, Medium and High and is saved.
+- **Site drawings and images.** Every dossier opens on a technical drawing of the site's kind (13 kinds), or on the GM's own image chosen in the site editor with Foundry's file browser. Existing worlds get the kinds automatically.
+- Tidier top bar in smaller windows.
+
 ## 0.2.0
 
 Integrations with the Darkstar Solar Line and the Contact Index.

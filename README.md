@@ -5,6 +5,9 @@ Planets and moons move on their real orbits for the campaign date; every setting
 position, light lag and travel times come from the same physics the table uses.
 
 Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongside the **Darkstar Solar Line**.
+The interface is in English for everyone, whatever language each player's Foundry uses.
+
+![The session opening](docs/opening.webp)
 
 ## What it does
 
@@ -15,7 +18,8 @@ Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongs
   emptiness. One button switches, with a smooth transition.
 - **Setting sites.** 35 places of the setting (stations, habitats, settlements, Lagrange points, wrecks), each on its
   planet's surface, in orbit, at a Lagrange point or on its own solar orbit, with a dossier: position, light lag from
-  the party, a sample burn, the brief, and the contacts there.
+  the party, a sample burn, the brief, and the contacts there. Each dossier opens on a technical drawing of the
+  site (station, ring, O'Neill cylinder, dome, tower, dish, shipyard, asteroid, wreck…) or on the GM's own image.
 - **Contacts, live.** The map reads the Contact Index: each contact appears where their whereabouts say (a map site or
   a world), with their portrait. Change a contact's whereabouts and the open map follows at once. Players see only
   what the Contact Index shows them.
@@ -25,7 +29,12 @@ Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongs
   and military profiles, or any acceleration. Preview the trip, jump to the arrival, or depart now.
 - **Trade routes and traffic**, faction colours and a legend.
 - **Threat layer (with the Darkstar Solar Line).** The stranglet's approach as the party knows it: an approach line when there is no forecast, the arrival window with a forecast, the countdown with an exact date and, when the Solar Line discloses its distance, the stranglet crossing the system in its final hours. It leaves the map after impact. Only the forecast published to the party is read, never the GM's private schedule.
-- **English and Brazilian Portuguese** interface (follows Foundry's language).
+
+![A site dossier](docs/site-dossier.webp)
+
+![The route planner](docs/route-planner.webp)
+
+![The stranglet's final hours](docs/threat.webp)
 
 ## For the GM
 
@@ -35,6 +44,11 @@ Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongs
   orbit or the terminator; preview live before saving.
 - **Move party here**, **Apply trip** (moves the party and advances the world clock, after confirmation), **Show to
   all** (players' maps open on the same view; each player can turn the auto-open off), and quick **session markers**.
+- **Session opening.** One button: every map opens full screen for about 20 seconds: a title card with the campaign
+  date, the whole system (with the threat, if a forecast is published), then a flight to the party's world and site,
+  with a soft tone at the start and on arrival (at Foundry's interface volume). Anyone can skip it with a click or Esc.
+- **Site images.** In the site editor, pick a kind (which drawing the dossier shows) or an image of your own from
+  Foundry's file browser; players see it on revealed sites.
 - The party's position is shared with the Campaign Setting: the Contact Index's signal delay and tactical net follow
   when you move the party on the map, and vice versa.
 
@@ -48,13 +62,16 @@ game.modules.get("darkstar-system-map").api.focus("mars-central-station"); // a 
 game.modules.get("darkstar-system-map").api.measure("earth", "helios-habitat", { tool: "ruler" }); // or "planner"
 game.modules.get("darkstar-system-map").api.lag("luna-one", "mars");           // { seconds, au } at the world's date
 game.modules.get("darkstar-system-map").api.travel("luna-one", "mars", 0.1);   // flip-and-burn at 0.1 g
+game.modules.get("darkstar-system-map").api.opening();                         // GM: the session opening
 ```
 
 With the Darkstar Solar Line, Astrogation is also in the field kit (☰ on the strip). In the Contact Index, a contact's whereabouts get a **View on map** link, and the Photon Clock uses the map's exact orbits.
 
 ## Settings
 
-- **Map quality** (per computer): Auto, Low, Medium, High. Auto picks from the graphics card; use Low on older laptops.
+- **Map quality** (per computer): Auto, Low, Medium, High. Auto starts from the graphics card, then watches the frame
+  rate and steps down a level if the map runs under 30 frames per second, remembering the level on that computer.
+  The quality button in the map's corner cycles Auto, Low, Medium and High.
 - **Open when the GM shows the map** (per computer).
 - **Starting scale** (world): Narrative or True scale.
 

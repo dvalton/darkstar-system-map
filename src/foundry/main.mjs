@@ -55,6 +55,8 @@ Hooks.once("ready", async () => {
     focus: async (id) => { const app = await open(); app.ctl?.action(app.map?.bodies.has(id) ? "focus" : "site", id); },
     /** GM: send the current view to every player. */
     showAll: () => { if (game.user.isGM) live()?.host().showall(); },
+    /** GM: the full-screen session opening for everyone (opens the map first if needed). */
+    opening: async () => { if (!game.user.isGM) return; const app = await open(); app.host().opening(); },
     /** GM: move the party to a site id or body id. */
     setPartyLocation: async (id) => {
       if (!game.user.isGM) return;
@@ -94,10 +96,11 @@ Hooks.once("ready", async () => {
   }
   await refreshSiteCache();
   game.socket?.on(`module.${MOD}`, async (msg) => {
-    if (msg?.type !== "show" || game.user.isGM) return;
+    if (!["show", "opening"].includes(msg?.type) || game.user.isGM) return;
     if (!live() && !game.settings.get(MOD, "autoOpen")) { ui.notifications.info(L("ShowAll.received")); return; }
     const app = await open();
-    app.applyView(msg.view);
+    if (msg.type === "opening") app.runOpening(msg.spec);
+    else app.applyView(msg.view);
   });
 });
 
