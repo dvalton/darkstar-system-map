@@ -40,6 +40,12 @@ export const CROSSINGS = Object.freeze([
   { id: "earth", au: 1, name: "Earth's orbit" }, { id: "mercury", au: 0.387098, name: "Mercury's orbit" }
 ]);
 
+/**
+ * What the party calls it. The Solar Line names the stranglet only once an exact date is published; before that it is
+ * an unknown object on its way in.
+ */
+export const threatName = (state) => (state === "exact" ? "Stranglet" : "Unknown incoming object");
+
 const STATES = new Set(["none", "forecast", "exact", "impact"]);
 const num = (x) => typeof x === "number" && Number.isFinite(x);
 

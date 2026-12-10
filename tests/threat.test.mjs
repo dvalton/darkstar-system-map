@@ -1,7 +1,7 @@
 /* The threat layer: built only from the Solar Line's published projection, following its canon physics. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readThreat, threatAt, distanceAU, SPEED_KM_S, FROM, CROSSINGS } from "../src/data/threat.mjs";
+import { readThreat, threatAt, distanceAU, SPEED_KM_S, FROM, CROSSINGS, threatName } from "../src/data/threat.mjs";
 import { julianDate } from "../src/ephemeris/ephemeris.mjs";
 
 const id = (x) => x;
@@ -52,4 +52,10 @@ test("exact date: a countdown; the distance only when the Solar Line discloses i
   assert.equal(threatAt(ref, IMPACT - 0.1).next, null, "milestones only when shown");
   assert.ok(Math.abs(Math.hypot(FROM.x, FROM.y) - 1) < 1e-12);
   assert.equal(CROSSINGS.length, 8);
+});
+
+test("named the stranglet only with an exact date; before that, an unknown incoming object", () => {
+  assert.equal(threatName("none"), "Unknown incoming object");
+  assert.equal(threatName("forecast"), "Unknown incoming object");
+  assert.equal(threatName("exact"), "Stranglet");
 });

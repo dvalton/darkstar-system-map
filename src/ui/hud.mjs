@@ -9,7 +9,7 @@ import { julianDate } from "../ephemeris/ephemeris.mjs";
 import { PROFILES } from "../ephemeris/navigation.mjs";
 import { editorHtml } from "./editor.mjs";
 import { BODY_INFO } from "../data/places.mjs";
-import { threatAt } from "../data/threat.mjs";
+import { threatAt, threatName } from "../data/threat.mjs";
 import { schematic, siteKind } from "./schematics.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -381,8 +381,9 @@ export class Hud {
         let p = map.project(a.world);
         if (a.path) p = a.path.map((w) => map.project(w)).find(fits) ?? p;
         if (!fits(p)) continue;
-        const e = this.el("threat", () => { const d = document.createElement("div"); d.className = "dsm-lbl dsm-threat"; d.innerHTML = `<span class="dsm-tdot" data-threat></span><div class="dsm-tag" data-threat><div><b>Stranglet</b><span class="sub"></span></div></div>`; return d; });
-        const sub = e.querySelector(".sub"), txt = this.threatLine(map.jd);
+        const e = this.el("threat", () => { const d = document.createElement("div"); d.className = "dsm-lbl dsm-threat"; d.innerHTML = `<span class="dsm-tdot" data-threat></span><div class="dsm-tag" data-threat><div><b></b><span class="sub"></span></div></div>`; return d; });
+        const sub = e.querySelector(".sub"), txt = this.threatLine(map.jd), name = e.querySelector("b"), nm = threatName(this.threat.state);
+        if (name.textContent !== nm) name.textContent = nm;
         if (sub.dataset.v !== txt) { sub.dataset.v = txt; sub.textContent = txt; }
         e.classList.toggle("is-selected", this.selectedThreat);
         e.classList.toggle("is-onmap", !!a.onMap);
@@ -514,7 +515,7 @@ export class Hud {
     this.root.classList.remove("is-opening-card");
     const third = el.querySelector(".dsm-third");
     third.classList.remove("is-in");
-    setTimeout(() => { third.textContent = text ?? ""; third.classList.toggle("is-alert", alert && /^Stranglet/.test(text ?? "")); if (text) third.classList.add("is-in"); }, 250);
+    setTimeout(() => { third.textContent = text ?? ""; third.classList.toggle("is-alert", alert && /^(Stranglet|Unknown incoming object) ·/.test(text ?? "")); if (text) third.classList.add("is-in"); }, 250);
   }
 
   hideOpening() {
@@ -530,7 +531,7 @@ export class Hud {
   setThreat(threat) {
     this.threat = threat;
     const b = this.root.querySelector("[data-layer=threats]");
-    if (b) { b.disabled = !threat; b.title = threat ? "The stranglet's approach, as published on the Solar Line" : "Nothing published on the Solar Line"; }
+    if (b) { b.disabled = !threat; b.title = threat ? "The approach to the Sun, as published on the Solar Line" : "Nothing published on the Solar Line"; }
     if (this.selectedThreat) threat ? this.renderThreatDossier() : this.closeDossier();
   }
 
@@ -564,7 +565,7 @@ export class Hud {
     let state = "No forecast", brief = "Only the direction of approach has been published: no distance, date or arrival window.";
     if (th.state === "forecast") {
       state = th.revised ? "Forecast revised" : "Forecast";
-      brief = "An arrival window has been published. The stranglet's position is not known.";
+      brief = "An arrival window has been published. The object's position is not known.";
       rows.push(row("Window", `${fmtDate(th.start).date} – ${fmtDate(th.end).date}`));
       rows.push(row("Status", now.phase === "before" ? "Window not open yet" : now.phase === "inside" ? "Inside the forecast window" : "Window closed · unconfirmed",
         now.phase === "before" ? `opens in ${fmtDuration(now.left)}` : now.phase === "inside" ? `closes in ${fmtDuration(now.left)}` : ""));
@@ -581,7 +582,7 @@ export class Hud {
     const html = `
       <header class="dsm-dh">
         <p class="dsm-k">Threat · Solar Line</p>
-        <h2>Stranglet</h2>
+        <h2>${esc(threatName(th.state))}</h2>
         <div class="dsm-chips"><span class="dsm-chip is-threat">${esc(state)}</span></div>
         <button type="button" class="dsm-close" data-close aria-label="Close dossier">${icon("x")}</button>
       </header>

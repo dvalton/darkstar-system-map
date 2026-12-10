@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- **The threat isn't named before an exact date.** With no forecast or with an arrival window, the map calls it an **Unknown incoming object** (label, dossier, session opening). It becomes the **Stranglet** only once the GM publishes an exact date on the Solar Line, as on the strip.
+
 ## 1.0.0
 
 The finished map.

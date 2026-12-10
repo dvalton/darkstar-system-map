@@ -10,6 +10,7 @@ import { ROUTES } from "../data/routes.mjs";
 import { newSite, readEditor, formValues } from "./editor.mjs";
 import { AutoQuality } from "./autoquality.mjs";
 import { tone } from "./sound.mjs";
+import { threatName } from "../data/threat.mjs";
 
 /** The quality button cycles through these; "auto" watches the frame rate. */
 export const QUALITY_MODES = ["auto", "low", "medium", "high"];
@@ -398,7 +399,7 @@ export class MapController {
     tone("open", spec.volume);
     const threat = this.threat ? hud.threatLine(map.jd) : "";
     const steps = [
-      [3.6, () => hud.openingLine(threat ? `Stranglet · ${threat}` : "The Solar System", !!threat)],
+      [3.6, () => hud.openingLine(threat ? `${threatName(this.threat.state)} · ${threat}` : "The Solar System", !!threat)],
       [8.5, () => { map.controls.autoRotate = false; if (body) { map.focus(body); hud.openingLine(map.bodies.get(body)?.def?.name ?? body); } }],
       [13.5, () => { if (site) map.focus(end); }],
       [17, () => {

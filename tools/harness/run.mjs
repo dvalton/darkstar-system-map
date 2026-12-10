@@ -159,20 +159,27 @@ for (const s of scenarios) {
     await page.waitForTimeout(4500);
     const lbl = () => app(page, () => { const e = document.querySelector(".dsm-threat"); return e && !e.classList.contains("is-off") ? e.querySelector(".sub").textContent : null; });
     assert.equal(await lbl(), "Approach · no arrival forecast");
+    const nm = () => app(page, () => document.querySelector(".dsm-threat b").textContent);
+    assert.equal(await nm(), "Unknown incoming object");
     assert.equal(await app(page, () => document.querySelector("[data-layer=threats]").disabled), false);
     ok("no forecast: the approach arrow only");
     // the GM publishes a forecast on the Solar Line: the open map follows
     await app(page, () => game.settings.set("darkstar-solar-line", "public", { v: 1, state: "forecast", rev: 2, data: { start: 86400 * 388, end: 86400 * 1117 } }));
     await page.waitForTimeout(800);
     assert.match(await lbl(), /^Arrival window · 01 JAN 2529 – 31 DEC 2530$/);
+    assert.equal(await nm(), "Unknown incoming object");
+    assert.ok(!(await app(page, () => document.querySelector("#dsm-astrogation").innerText)).match(/stranglet/i), "not named before an exact date");
     await app(page, () => __app.ctl.action("threat"));
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/threat-forecast.png` });
+    assert.equal(await app(page, () => document.querySelector(".dsm-dossier h2").textContent), "Unknown incoming object");
+    assert.ok(!(await app(page, () => document.querySelector("#dsm-astrogation").innerText)).match(/stranglet/i), "dossier: not named either");
     ok("forecast published → the map shows the window, live");
     const impact = 86400 * 746 + 7 * 3600 + 33 * 60; // 25 Dec 2529 19:33 from 10 Dec 2527 12:00
     await app(page, (t) => game.settings.set("darkstar-solar-line", "public", { v: 1, state: "exact", rev: 3, milestones: true, data: { impact: t } }), impact);
     await page.waitForTimeout(800);
     assert.match(await lbl(), /^Impact in /);
+    assert.equal(await nm(), "Stranglet");
     await page.click("[data-threatwatch]");
     await page.waitForTimeout(4500);
     const st = await app(page, () => ({ sub: document.querySelector(".dsm-threat .sub").textContent, dot: __app.map.instruments.threatDot.visible }));
@@ -228,7 +235,7 @@ for (const s of scenarios) {
     assert.ok(await app(page, () => document.querySelector(".dsm-window").classList.contains("is-full")));
     await page.waitForTimeout(5000);
     await page.screenshot({ path: `${out}/opening-2-system.png` });
-    assert.match(await app(page, () => document.querySelector(".dsm-third").textContent), /^Stranglet · Approach/);
+    assert.match(await app(page, () => document.querySelector(".dsm-third").textContent), /^Unknown incoming object · Approach/);
     await page.waitForTimeout(12000);
     await page.screenshot({ path: `${out}/opening-3-party.png` });
     assert.match(await app(page, () => document.querySelector(".dsm-third").textContent), /^Party · DSC Mars Orbit Base/);
