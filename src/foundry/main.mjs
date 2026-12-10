@@ -3,16 +3,31 @@
  * the public API, the socket, and the hooks that keep an open map live (sites, contacts, party, world clock).
  */
 import { Astrogation, siteChoices } from "./app.mjs";
-import { MOD, CS, registerSettings, seed, ensurePublic, isLeadGM, writeParty, lagBody } from "./store.mjs";
+import { MOD, CS, SL, registerSettings, seed, migrate, ensurePublic, isLeadGM, writeParty, lagBody, viewerPlaces, publishedPlaces, worldJd } from "./store.mjs";
 import { BODY } from "../data/bodies.mjs";
+import { endpointPosition, planRoute } from "../ephemeris/navigation.mjs";
+import { distance, lightSeconds, julianDate } from "../ephemeris/ephemeris.mjs";
 
 const L = (k) => game.i18n.localize(`DSM.${k}`);
 const open = () => Astrogation.open();
 const live = () => (Astrogation.instance?.ctl ? Astrogation.instance : null);
 let debounce = {};
-let siteCache = [];
+let siteCache = [], placeCache = [];
 /** Sites other modules can offer (the Contact Index's place list): kept fresh so they can read it synchronously. */
-async function refreshSiteCache() { try { siteCache = await siteChoices(); } catch { /* keep the last list */ } }
+async function refreshSiteCache() {
+  try {
+    placeCache = (game.user.isGM ? await viewerPlaces() : publishedPlaces()).filter((p) => p.name && p.anchor && p.anchor.type !== "none");
+    siteCache = await siteChoices();
+  } catch { /* keep the last list */ }
+}
+/** A body id or a site id this user may see → an endpoint for the ephemeris. */
+const endpointOf = (id) => {
+  if (BODY[id]) return { kind: "body", id };
+  const place = placeCache.find((p) => p.id === id);
+  return place ? { kind: "site", place } : null;
+};
+/** A Julian date, a { year, month, day, hour } date, or nothing (the world's date). */
+const jdOf = (when) => (typeof when === "number" ? when : when && typeof when === "object" ? julianDate(when) : worldJd());
 const later = (key, fn, ms = 200) => { clearTimeout(debounce[key]); debounce[key] = setTimeout(fn, ms); };
 
 Hooks.once("init", () => {
@@ -48,14 +63,34 @@ Hooks.once("ready", async () => {
       if (BODY[id]) return writeParty({ label: BODY[id].name, body: lagBody(id), site: null });
     },
     /** Sites a contact or the party can be placed at: [{ id, name, body, visibility }] (body: the planet lag is measured from). */
-    sites: () => siteCache.map((x) => ({ ...x }))
+    sites: () => siteCache.map((x) => ({ ...x })),
+    /** Open the map with the light ruler ("ruler") or the planner ("planner") between two bodies or sites (ids). */
+    measure: async (from, to, { tool = "ruler", g, when } = {}) => {
+      const app = await open();
+      app.ctl?.measure(tool === "planner" ? "planner" : "ruler", from, to, { gees: g, jd: when ? jdOf(when) : undefined });
+      return app;
+    },
+    /** Light lag between two bodies or sites (ids) at a date: { seconds, au }, or null if either is unknown here. */
+    lag: (from, to, when) => {
+      const a = endpointOf(from), b = endpointOf(to);
+      if (!a || !b) return null;
+      const jd = jdOf(when), au = distance(endpointPosition(a, jd), endpointPosition(b, jd));
+      return { seconds: lightSeconds(au), au };
+    },
+    /** A flip-and-burn trip at g gees to a moving target: { seconds, flip, peakKmS, dvKmS, au, arrivalJd }, or null. */
+    travel: (from, to, g = 0.1, when) => {
+      const a = endpointOf(from), b = endpointOf(to);
+      if (!a || !b || !(g > 0)) return null;
+      const p = planRoute(a, b, jdOf(when), g);
+      return { seconds: p.seconds, flip: p.flip, peakKmS: p.peakKmS, dvKmS: p.dvKmS, au: p.au, arrivalJd: p.arrivalJd };
+    }
   });
   if (!game.modules.get(CS)?.active) {
     ui.notifications.error(L("NeedsCampaignSetting"), { permanent: true });
     return;
   }
   if (isLeadGM()) {
-    try { await ensurePublic(); await seed(); } catch (err) { console.error(`${MOD} | first-run setup failed`, err); }
+    try { await ensurePublic(); await seed(); await migrate(); } catch (err) { console.error(`${MOD} | first-run setup failed`, err); }
   }
   await refreshSiteCache();
   game.socket?.on(`module.${MOD}`, async (msg) => {
@@ -79,6 +114,10 @@ const onDoc = (doc) => {
 for (const h of ["updateJournalEntry", "updateJournalEntryPage", "createJournalEntryPage", "deleteJournalEntryPage"]) Hooks.on(h, onDoc);
 
 Hooks.on(`${MOD}.markers`, () => later("sites", () => live()?.refreshSites()));
-Hooks.on("updateSetting", (setting) => { if (setting.key === `${CS}.partyPlace`) later("party", () => live()?.refreshParty()); });
+Hooks.on("updateSetting", (setting) => {
+  if (setting.key === `${CS}.partyPlace`) later("party", () => live()?.refreshParty());
+  // the Solar Line published a new forecast to the party, or showed/hid its strip
+  if (setting.key === `${SL}.public` || setting.key === `${SL}.hudVisible`) later("threat", () => live()?.refreshThreat(), 100);
+});
 Hooks.on("updateWorldTime", () => later("clock", () => live()?.refreshClock(), 100));
 Hooks.on("canvasReady", () => later("party", () => live()?.refreshParty())); // a scene can carry the party's place

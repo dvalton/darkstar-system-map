@@ -9,6 +9,7 @@ import { julianDate } from "../ephemeris/ephemeris.mjs";
 import { PROFILES } from "../ephemeris/navigation.mjs";
 import { editorHtml } from "./editor.mjs";
 import { BODY_INFO } from "../data/places.mjs";
+import { threatAt } from "../data/threat.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -45,7 +46,9 @@ const ICONS = {
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] ?? ""}</svg>`;
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-export const fmtDate = (jd) => { const c = calendarDate(jd); return { date: `${String(c.day).padStart(2, "0")} ${MONTHS[c.month - 1]} ${c.year}`, time: `${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")} UTC` }; };
+/** A distance from the Sun: AU near the system, light-years far out. */
+export const fmtAU = (au) => (au >= 20_000 ? `${(au / 63_241.077).toFixed(2)} ly` : au >= 10 ? `${Math.round(au).toLocaleString("en-US")} AU` : `${au.toFixed(3)} AU`);
+export const fmtDate = (jd) => { const c = calendarDate(jd + 1 / 2880); /* to the nearest minute */ return { date: `${String(c.day).padStart(2, "0")} ${MONTHS[c.month - 1]} ${c.year}`, time: `${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")} UTC` }; };
 const FACTION = { mars: "Mars", federation: "Solar Federation", military: "Military", dsc: "DSC", science: "Science", faith: "Faith", industry: "Industry", media: "Media", culture: "Culture", activism: "Activism", other: "Unaligned" };
 export const FACTION_COLOR = { dsc: "#9fd6ff", mars: "#d9825b", federation: "#8fb0d9", military: "#d9605f", science: "#6fc7c9", faith: "#a993d9",
   industry: "#d4b26a", media: "#d58aa6", culture: "#74c69a", activism: "#e0a35e", other: "#8a95ab" };
@@ -80,7 +83,7 @@ export class Hud {
     this.gmToggle = gmToggle;
     this.gmTools = gmTools; // Foundry, GM: move the party, show to all, edit sites, session markers
     this.gm = false;
-    this.layers = { orbits: true, labels: true, grid: true, belt: true, sites: true, lag: true, routes: true, factions: false, contacts: true, threats: false };
+    this.layers = { orbits: true, labels: true, grid: true, belt: true, sites: true, lag: true, routes: true, factions: false, contacts: true, threats: true };
     this.selected = null;
     this.crumbs = [["sun", "Sol"]];
     this.els = new Map();
@@ -120,7 +123,7 @@ export class Hud {
         <button type="button" class="is-tool is-gmtool" data-host="addmarker">${icon("pin")}Add marker</button>` : ""}
         <hr>
         ${LAYERS.map(([k, l, i]) => k === "threats"
-          ? `<button type="button" data-layer="threats" aria-pressed="false" disabled title="Arrives with the Solar Line (stage 5)">${icon(i)}${esc(l)}</button>`
+          ? `<button type="button" data-layer="threats" aria-pressed="${this.layers.threats}" disabled title="Nothing published on the Solar Line">${icon(i)}${esc(l)}</button>`
           : `<button type="button" data-layer="${k}" aria-pressed="${this.layers[k]}">${icon(i)}${esc(l)}</button>`).join("")}
       </aside>
       <div class="dsm-legend" hidden></div>
@@ -154,7 +157,7 @@ export class Hud {
     this.bindClock();
     const act = (type, data) => this.onAction(type, data);
     this.root.addEventListener("click", (ev) => {
-      const t = ev.target.closest("[data-layer],[data-scale],[data-step],[data-play],[data-speed],[data-now],[data-quality],[data-crumb],[data-body],[data-site],[data-close],[data-centre],[data-gm],[data-result],[data-tool],[data-pick],[data-swap],[data-profile],[data-tact],[data-open],[data-host]");
+      const t = ev.target.closest("[data-layer],[data-scale],[data-step],[data-play],[data-speed],[data-now],[data-quality],[data-crumb],[data-body],[data-site],[data-close],[data-centre],[data-gm],[data-result],[data-tool],[data-pick],[data-swap],[data-profile],[data-tact],[data-open],[data-host],[data-threat],[data-threatwatch]");
       if (!t) return;
       ev.stopPropagation();
       const d = t.dataset;
@@ -183,6 +186,8 @@ export class Hud {
       else if (d.crumb) act("focus", d.crumb);
       else if (d.body) act("focus", d.body);
       else if (d.site) act("site", d.site);
+      else if ("threat" in d) act("threat");
+      else if ("threatwatch" in d) act("threatwatch");
       else if ("close" in d) act("close");
       else if (d.centre) act("focus", d.centre);
     });
@@ -275,7 +280,7 @@ export class Hud {
     play.setAttribute("aria-label", playing ? "Pause time" : "Run time");
     this.root.querySelector("[data-speed]").textContent = SPEEDS[speed][1];
     this.root.querySelector("[data-qlabel]").textContent = QUALITY_LABEL[quality];
-    if (!this.dossierEl.hidden) this.selectedPlace ? this.renderDossier(this.selectedPlace) : this.selectedBody && this.renderBodyDossier(this.selectedBody);
+    if (!this.dossierEl.hidden) this.selectedThreat ? this.renderThreatDossier() : this.selectedPlace ? this.renderDossier(this.selectedPlace) : this.selectedBody && this.renderBodyDossier(this.selectedBody);
   }
 
   setFps(fps) { this.root.querySelector("[data-fps]").textContent = fps ? String(Math.round(fps)) : "—"; }
@@ -365,6 +370,22 @@ export class Hud {
         const rank = a.id === this.party ? 0 : a.id === focused ? 1 : a.id === "sun" ? 2 : a.kind === "planet" ? 3 : a.kind === "dwarf" ? 5 : 6;
         bodyBoxes.push({ tag, rank, x: s.x + tx, y: s.y + ty, w: tag.offsetWidth || 90, h: tag.offsetHeight || 26 });
         seen.add(a.id);
+        continue;
+      }
+      if (a.type === "threat") {
+        if (!this.layers.threats || close || !this.threat) continue;
+        const fits = (q) => !q.behind && q.x > 180 && q.y > 80 && q.x < map.width - 40 && q.y < h - 110;
+        let p = map.project(a.world);
+        if (a.path) p = a.path.map((w) => map.project(w)).find(fits) ?? p;
+        if (!fits(p)) continue;
+        const e = this.el("threat", () => { const d = document.createElement("div"); d.className = "dsm-lbl dsm-threat"; d.innerHTML = `<span class="dsm-tdot" data-threat></span><div class="dsm-tag" data-threat><div><b>Stranglet</b><span class="sub"></span></div></div>`; return d; });
+        const sub = e.querySelector(".sub"), txt = this.threatLine(map.jd);
+        if (sub.dataset.v !== txt) { sub.dataset.v = txt; sub.textContent = txt; }
+        e.classList.toggle("is-selected", this.selectedThreat);
+        e.classList.toggle("is-onmap", !!a.onMap);
+        e.classList.toggle("is-left", p.x > map.width - 320); // near the right edge the tag sits on the left
+        e.style.transform = `translate(${p.x}px, ${p.y}px)`;
+        seen.add("threat");
         continue;
       }
       if (a.type === "tool") {
@@ -460,6 +481,7 @@ export class Hud {
 
   /* ------------------------------------------------------------------ dossiers */
   openDossier(place) {
+    this.selectedThreat = false;
     this.selected = place.id;
     this.selectedPlace = place;
     this.selectedBody = null;
@@ -467,7 +489,73 @@ export class Hud {
     this.renderDossier(place);
   }
 
+  /* ------------------------------------------------------------------ threat (Solar Line, published forecast) */
+  setThreat(threat) {
+    this.threat = threat;
+    const b = this.root.querySelector("[data-layer=threats]");
+    if (b) { b.disabled = !threat; b.title = threat ? "The stranglet's approach, as published on the Solar Line" : "Nothing published on the Solar Line"; }
+    if (this.selectedThreat) threat ? this.renderThreatDossier() : this.closeDossier();
+  }
+
+  /** One line under the threat's label. */
+  threatLine(jd) {
+    const now = threatAt(this.threat, jd);
+    if (!now) return "";
+    if (now.state === "none") return "Approach · no arrival forecast";
+    if (now.state === "forecast") {
+      const w = `${fmtDate(this.threat.start).date} – ${fmtDate(this.threat.end).date}`;
+      return now.phase === "inside" ? `Inside the forecast window · ${w}` : now.phase === "closed" ? "Window closed · unconfirmed" : `Arrival window · ${w}`;
+    }
+    if (now.phase === "reached") return "Deadline reached · awaiting confirmation";
+    return `Impact in ${fmtDuration(now.left)}${now.distanceAU != null && now.distanceAU < 1000 ? ` · ${fmtAU(now.distanceAU)}` : ""}`;
+  }
+
+  openThreatDossier() {
+    if (!this.threat) return;
+    this.selected = null; this.selectedPlace = null; this.selectedBody = null;
+    this.selectedThreat = true;
+    delete this.dossierEl.dataset.v;
+    this.dossierEl.hidden = false;
+    this.renderThreatDossier();
+  }
+
+  renderThreatDossier() {
+    const th = this.threat, now = threatAt(th, this.map.jd);
+    if (!now) return;
+    const row = (k, v, small = "") => `<div class="dsm-row"><dt>${esc(k)}</dt><dd><strong>${esc(v)}</strong>${small ? `<small>${esc(small)}</small>` : ""}</dd></div>`;
+    const rows = [];
+    let state = "No forecast", brief = "Only the direction of approach has been published: no distance, date or arrival window.";
+    if (th.state === "forecast") {
+      state = th.revised ? "Forecast revised" : "Forecast";
+      brief = "An arrival window has been published. The stranglet's position is not known.";
+      rows.push(row("Window", `${fmtDate(th.start).date} – ${fmtDate(th.end).date}`));
+      rows.push(row("Status", now.phase === "before" ? "Window not open yet" : now.phase === "inside" ? "Inside the forecast window" : "Window closed · unconfirmed",
+        now.phase === "before" ? `opens in ${fmtDuration(now.left)}` : now.phase === "inside" ? `closes in ${fmtDuration(now.left)}` : ""));
+    } else if (th.state === "exact") {
+      state = "Exact date";
+      brief = now.distanceAU != null ? "Impact date published, with the stranglet's distance. It moves at 99.8% of light speed: it crosses Neptune's orbit about 4 hours before impact and Earth's about 8 minutes before."
+        : "Impact date published. The stranglet's position is not known.";
+      rows.push(row("Impact", fmtDate(th.impact).date, fmtDate(th.impact).time));
+      rows.push(row("Countdown", now.phase === "reached" ? "Deadline reached" : fmtDuration(now.left), now.phase === "reached" ? "awaiting confirmation" : "from the map's clock"));
+      if (now.distanceAU != null) rows.push(row("Distance", fmtAU(now.distanceAU), "from the Sun"));
+      if (now.next) rows.push(row("Next", now.next.name, `in ${fmtDuration((now.next.jd - this.map.jd) * 86400)}`));
+    }
+    rows.push(row("Approach", "From Sagittarius", "in the plane of the planets"));
+    const html = `
+      <header class="dsm-dh">
+        <p class="dsm-k">Threat · Solar Line</p>
+        <h2>Stranglet</h2>
+        <div class="dsm-chips"><span class="dsm-chip is-threat">${esc(state)}</span></div>
+        <button type="button" class="dsm-close" data-close aria-label="Close dossier">${icon("x")}</button>
+      </header>
+      <div class="dsm-db"><dl class="dsm-data">${rows.join("")}</dl>
+        <div class="dsm-sec"><h3>Brief</h3><p>${esc(brief)}</p><p class="dsm-note">From the forecast published to the party on the Solar Line.${this.gmTools ? " Your private schedule is never read here." : ""}</p></div></div>
+      ${th.state === "exact" && now.distanceAU != null && now.phase !== "reached" ? `<footer class="dsm-df"><button type="button" class="dsm-btn is-primary" data-threatwatch>${icon("play")}Final hours</button></footer>` : ""}`;
+    if (this.dossierEl.dataset.v !== html) { this.dossierEl.dataset.v = html; this.dossierEl.innerHTML = html; }
+  }
+
   openBodyDossier(id) {
+    this.selectedThreat = false;
     this.selected = null;
     this.selectedPlace = null;
     this.selectedBody = id;
@@ -712,5 +800,5 @@ export class Hud {
     this.setBanner(null);
   }
 
-  closeDossier() { this.selected = null; this.selectedPlace = null; this.selectedBody = null; this.dossierEl.hidden = true; this.dossierEl.innerHTML = ""; }
+  closeDossier() { this.selectedThreat = false; delete this.dossierEl.dataset.v; this.selected = null; this.selectedPlace = null; this.selectedBody = null; this.dossierEl.hidden = true; this.dossierEl.innerHTML = ""; }
 }

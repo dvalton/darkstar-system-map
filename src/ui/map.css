@@ -294,3 +294,17 @@
 @container dsm (max-width: 1700px) { .dsm:has(.dsm-dossier:not([hidden])) .dsm-time { left: calc(50% - 230px); } }
 /* Narrower windows: the time bar floats above the scale note and credits instead of over them. */
 @container dsm (min-width: 761px) and (max-width: 1700px) { .dsm-time { bottom: 78px; } }
+
+/* ------------------------------------------------------------- threat (Solar Line) */
+.dsm { --threat: #ff5a6e; }
+.dsm-threat .dsm-tdot { position: absolute; left: 0; top: 0; width: 12px; height: 12px; transform: translate(-50%, -50%) rotate(45deg); border: 1px solid var(--threat); background: rgba(255, 90, 110, 0.16); cursor: pointer; pointer-events: auto; }
+.dsm-threat.is-onmap .dsm-tdot { border-radius: 50%; transform: translate(-50%, -50%); background: rgba(255, 220, 230, 0.2); box-shadow: 0 0 14px rgba(255, 90, 110, 0.6); }
+.dsm-threat .dsm-tag { transform: translate(12px, -50%); padding: 4px 9px; background: rgba(30, 6, 10, 0.62); border-left: 2px solid var(--threat); cursor: pointer; pointer-events: auto; }
+.dsm-threat .dsm-tag::before { display: none; }
+.dsm-threat .dsm-tag b { color: #ffd3da; letter-spacing: 0.16em; }
+.dsm-threat .dsm-tag .sub { color: #ff9aa8; }
+.dsm-threat.is-selected .dsm-tag { background: rgba(255, 90, 110, 0.2); }
+.dsm-chip.is-threat { color: #ffb3bd; border-color: rgba(255, 90, 110, 0.55); }
+.dsm-note { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
+.dsm .dsm-rail button[data-layer="threats"][aria-pressed="true"] .ic { color: var(--threat); }
+.dsm-threat.is-left .dsm-tag { transform: translate(calc(-100% - 12px), -50%); border-left: 0; border-right: 2px solid var(--threat); text-align: right; }

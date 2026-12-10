@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { SystemMap } from "../scene/system.mjs";
 import { Hud } from "../ui/hud.mjs";
+import { readThreat } from "../data/threat.mjs";
 import { MapController } from "../ui/controller.mjs";
 import { julianDate, position } from "../ephemeris/ephemeris.mjs";
 import { toSceneDir } from "../scene/scale.mjs";
@@ -34,6 +35,17 @@ async function main() {
   const ctl = new MapController(map, hud, { campaignJd: julianDate(CAMPAIGN), places: PLACES, gm: q.has("gm") });
   ctl.bind(canvas);
   ctl.refresh();
+  // Demo of the threat layer with the Solar Line's canon dates (the module reads the GM's published forecast instead).
+  const demo = q.get("threat");
+  if (demo) {
+    const J = (y, m, d, h = 0, mi = 0) => julianDate({ year: y, month: m, day: d, hour: h, minute: mi });
+    const id = (x) => x;
+    ctl.setThreat(readThreat(demo === "none" ? { v: 1, state: "none", data: {} }
+      : demo === "forecast" ? { v: 1, state: "forecast", data: { start: J(2529, 1, 1), end: J(2530, 12, 31, 23, 59) } }
+      : { v: 1, state: "exact", data: { impact: J(2529, 12, 25, 19, 33) }, milestones: demo !== "exact-blind" }, id));
+    if (q.get("before")) ctl.setDate(J(2529, 12, 25, 19, 33) - Number(q.get("before")) / 24);
+    if (q.has("threatdossier")) ctl.action("threat");
+  }
 
   // Opening view: the whole system, seen from the party's side of the Sun.
   const p = position(PARTY.anchor.body, map.jd);

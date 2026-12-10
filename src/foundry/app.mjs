@@ -9,7 +9,7 @@ import { MapController } from "../ui/controller.mjs";
 import { translateLive } from "../ui/i18n.mjs";
 import { fmtDuration } from "../ephemeris/ephemeris.mjs";
 import {
-  MOD, viewerPlaces, savePlaces, getMarkers, setMarkers, readParty, writeParty, lagBody, loadContacts, worldJd, publishedPlaces
+  MOD, viewerPlaces, savePlaces, getMarkers, setMarkers, readParty, writeParty, lagBody, loadContacts, worldJd, publishedPlaces, loadThreat
 } from "./store.mjs";
 import { BODY } from "../data/bodies.mjs";
 import { siteLevel } from "../data/sites.mjs";
@@ -95,6 +95,7 @@ export class Astrogation extends ApplicationV2 {
     const host = this.host();
     const ctl = (this.ctl = new MapController(map, hud, { campaignJd: worldJd(), places: this.withParty(await this.sitesNow(), party), gm, host }));
     ctl.bind(canvas, this.element);
+    ctl.setThreat(loadThreat());
     ctl.refresh();
     // opening view: the whole system, then fly to where the party is
     const d = map.viewDistance("sun");
@@ -140,7 +141,8 @@ export class Astrogation extends ApplicationV2 {
     this.ctl.setPlaces(this.withParty(this.ctl.allPlaces, party));
     this.ctl.refresh();
   }
-  refreshClock() { this.ctl?.setCampaignJd(worldJd()); }
+  refreshClock() { this.ctl?.setCampaignJd(worldJd()); this.refreshThreat(); }
+  refreshThreat() { this.ctl?.setThreat(loadThreat()); }
   applyView(view) { this.ctl?.applyView(view); }
 
   /* ------------------------------------------------------------------ what the GM can do */

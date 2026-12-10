@@ -75,7 +75,7 @@ test("Sun clearance: a line through the Sun's side is flagged, an outward one is
 
 test("every route links two known endpoints", () => {
   for (const r of ROUTES) for (const id of [r.from, r.to]) assert.ok(BODY[id] || PLACE[id], id);
-  assert.equal(ROUTES.length, 14);
+  assert.equal(ROUTES.length, 13);
   for (const r of ROUTES) assert.ok([1, 2, 3].includes(r.traffic));
   assert.ok(AU_KM > 0);
 });

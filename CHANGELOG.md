@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+Integrations with the Darkstar Solar Line and the Contact Index.
+
+- **Threat layer.** The stranglet's approach, as the party knows it from the Solar Line: the approach line with no forecast, the arrival window with a forecast, the countdown with an exact date and, when the Solar Line discloses its distance, the stranglet itself crossing the system in the final hours ("Final hours" in its dossier). After impact it leaves the map. It reads only the forecast published to the party, never the GM's private schedule, and players see nothing while the GM hides the Solar Line strip. Updates live when the GM publishes.
+- **Field kit.** The Solar Line's ☰ menu opens Astrogation (Solar Line 3.5.0).
+- **API for other modules and macros:** `lag(from, to, date)`, `travel(from, to, g, date)` and `measure(from, to, { tool })`. The Contact Index uses them for exact signal delay and "View on map"; the Photon Clock for exact orbits.
+- **Helios O'Neill Habitat** (renamed from Helious): the megalopolis between Earth and Mars that hosts The Expansion Files. The old DSC "Helios Habitat" at Venus is gone. Existing worlds are migrated automatically (sites, party position).
+- Distances under the date display round to the nearest minute.
+
 ## 0.1.1
 
 - Packaging fix: the 0.1.0 release built no installable zip. Same features as 0.1.0.

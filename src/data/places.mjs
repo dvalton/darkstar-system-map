@@ -43,7 +43,7 @@ export const PLACES = [
     summary: "A large station that uses spin gravity." },
   { id: "terrace-resorts", name: "The Terrace Resorts (O'Neill #3)", faction: "culture", anchor: { type: "lagrange", body: "earth", point: "L5", of: "moon" }, proposed: true, visibility: "revealed",
     summary: "Luxury habitat with zero-g pools and private consciousness recording suites." },
-  { id: "helious-habitat", name: "Helious O'Neill Habitat", faction: "media", anchor: { type: "helio", a: 1.25, inc: 0.6, node: 40, lambda0: 72 }, proposed: true, visibility: "revealed",
+  { id: "helios-habitat", name: "Helios O'Neill Habitat", faction: "media", anchor: { type: "helio", a: 1.25, inc: 0.6, node: 40, lambda0: 72 }, proposed: true, visibility: "revealed",
     contacts: ["james-okoye"], gmNote: "Added by the GM in stage 2.",
     summary: "O'Neill habitat on its own orbit between Earth and Mars: a megalopolis, and home of the studios of James Okoye's The Expansion Files." },
 
@@ -69,8 +69,6 @@ export const PLACES = [
   // ---------------------------------------------------------------- inner system
   { id: "perihelion-lab-nine", name: "Perihelion Lab Nine", faction: "dsc", anchor: { type: "terminator", body: "mercury", side: "dusk" }, visibility: "revealed",
     summary: "DSC: mobile research facility on the Mercury Twilight Rail, for prototypes and containment-sensitive projects. It rides the day–night line." },
-  { id: "helios-habitat", name: "Helios Habitat", faction: "dsc", anchor: { type: "orbit", body: "venus", altKm: 25_000, inc: 3, phase: 0 }, proposed: true, visibility: "revealed",
-    summary: "DSC: orbital installation in Legrand Orbit, in the Venus traffic web, for sensitive travel and restricted meetings." },
   { id: "void-crucible", name: "The Void Crucible", faction: "faith", anchor: { type: "helio", a: 0.3, e: 0.08, inc: 6, node: 110, lambda0: 200 }, proposed: true, visibility: "revealed",
     summary: "Remote high-radiation asteroids. Extreme tourism and solarian awakening; high mortality." },
 

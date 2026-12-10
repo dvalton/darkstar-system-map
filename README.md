@@ -13,7 +13,7 @@ Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongs
   Trojans, Hildas and the Kuiper belt. The map follows Foundry's world clock.
 - **Two scales.** *Narrative* (default) compresses distances so every world fits on screen; *True scale* shows the
   emptiness. One button switches, with a smooth transition.
-- **Setting sites.** 36 places of the setting (stations, habitats, settlements, Lagrange points, wrecks), each on its
+- **Setting sites.** 35 places of the setting (stations, habitats, settlements, Lagrange points, wrecks), each on its
   planet's surface, in orbit, at a Lagrange point or on its own solar orbit, with a dossier: position, light lag from
   the party, a sample burn, the brief, and the contacts there.
 - **Contacts, live.** The map reads the Contact Index: each contact appears where their whereabouts say (a map site or
@@ -24,6 +24,7 @@ Requires the **Darkstar Campaign Setting** module (1.6.0 or later). Works alongs
   peak speed, Δv, the lag on arrival and a warning when the straight burn passes too close to the Sun. Liner, courier
   and military profiles, or any acceleration. Preview the trip, jump to the arrival, or depart now.
 - **Trade routes and traffic**, faction colours and a legend.
+- **Threat layer (with the Darkstar Solar Line).** The stranglet's approach as the party knows it: an approach line when there is no forecast, the arrival window with a forecast, the countdown with an exact date and, when the Solar Line discloses its distance, the stranglet crossing the system in its final hours. It leaves the map after impact. Only the forecast published to the party is read, never the GM's private schedule.
 - **English and Brazilian Portuguese** interface (follows Foundry's language).
 
 ## For the GM
@@ -44,7 +45,12 @@ The scene controls button, `Shift+M`, or a macro:
 ```js
 game.modules.get("darkstar-system-map").api.open();
 game.modules.get("darkstar-system-map").api.focus("mars-central-station"); // a site id or a body id
+game.modules.get("darkstar-system-map").api.measure("earth", "helios-habitat", { tool: "ruler" }); // or "planner"
+game.modules.get("darkstar-system-map").api.lag("luna-one", "mars");           // { seconds, au } at the world's date
+game.modules.get("darkstar-system-map").api.travel("luna-one", "mars", 0.1);   // flip-and-burn at 0.1 g
 ```
+
+With the Darkstar Solar Line, Astrogation is also in the field kit (☰ on the strip). In the Contact Index, a contact's whereabouts get a **View on map** link, and the Photon Clock uses the map's exact orbits.
 
 ## Settings
 

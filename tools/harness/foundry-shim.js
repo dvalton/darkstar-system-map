@@ -73,6 +73,10 @@
   };
   const settings = new Map(), registered = {};
   const CS = "darkstar-campaign-setting", MOD = "darkstar-system-map";
+  settings.set("darkstar-solar-line.hudVisible", true);
+  settings.set("darkstar-solar-line.public", { v: 1, state: "none", rev: 1, data: {} });
+  settings.set("darkstar-solar-line.privateUser", { impact: 0, note: "GM's private schedule: the map must never read this" });
+  window.__slReads = [];
   settings.set(`${CS}.partyPlace`, { label: "DSC Mars Orbit Base", body: "mars", site: "dsc-mars-orbit-base", fromScene: false });
   const contacts = window.__contacts = (window.__seedContacts ?? []);
   const lang = qs.get("lang") ?? "en";
@@ -83,10 +87,10 @@
     modules: new Map([[MOD, { active: true }], [CS, { active: true, api: {
       contacts: { list: async () => (isGM ? window.__contacts : window.__contacts.map((c) => ({ id: c.id, name: c.name, img: c.img, fields: { role: { value: c.role }, place: c.tier >= 2 ? { value: c.place } : { redacted: "m" } } }))) },
       party: { get: () => settings.get(`${CS}.partyPlace`), set: async (p) => game.settings.set(CS, "partyPlace", { ...p, fromScene: false }) }
-    } }]]),
+    } }], ...(qs.has("sl") ? [["darkstar-solar-line", { active: true }]] : [])]),
     settings: {
       register: (m, k, o) => { registered[`${m}.${k}`] = o; if (!settings.has(`${m}.${k}`)) settings.set(`${m}.${k}`, structuredClone(o.default)); },
-      get: (m, k) => settings.get(`${m}.${k}`),
+      get: (m, k) => { if (m === "darkstar-solar-line") window.__slReads.push(k); return settings.get(`${m}.${k}`); },
       set: async (m, k, v) => { settings.set(`${m}.${k}`, structuredClone(v)); registered[`${m}.${k}`]?.onChange?.(v); Hooks.callAll("updateSetting", { key: `${m}.${k}`, value: v }); }
     },
     keybindings: { register: () => {} },

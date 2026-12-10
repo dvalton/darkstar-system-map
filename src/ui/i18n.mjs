@@ -48,7 +48,24 @@ const PT = {
   "Send this view to every player": "Enviar esta vista para todos os jogadores", "Switch between your view and what players see": "Alternar entre a sua vista e a dos jogadores",
   "Move the party to the destination and advance the world clock": "Mover o grupo para o destino e avançar o relógio do mundo",
   "Depart at the map's current date": "Partir na data atual do mapa", "Arrives with the Solar Line (stage 5)": "Chega com a Solar Line (etapa 5)",
-  "Swap origin and destination": "Trocar origem e destino", "Find a world or site ": "Buscar mundo ou local"
+  "Swap origin and destination": "Trocar origem e destino", "Find a world or site ": "Buscar mundo ou local",
+  "Approach · no arrival forecast": "Aproximação · sem previsão de chegada", "Window closed · unconfirmed": "Janela encerrada · sem confirmação",
+  "Deadline reached · awaiting confirmation": "Prazo atingido · aguardando confirmação", "Threat · Solar Line": "Ameaça · Solar Line",
+  "No forecast": "Sem previsão", Forecast: "Previsão", "Forecast revised": "Previsão revista", "Exact date": "Data exata",
+  Window: "Janela", Status: "Situação", "Window not open yet": "Janela ainda não aberta", "Inside the forecast window": "Dentro da janela prevista",
+  Impact: "Impacto", Countdown: "Contagem", "Deadline reached": "Prazo atingido", "awaiting confirmation": "aguardando confirmação",
+  "from the map's clock": "pelo relógio do mapa", "from the Sun": "do Sol", Next: "Próximo",
+  "From Sagittarius": "De Sagitário", "in the plane of the planets": "no plano dos planetas", "Final hours": "Últimas horas",
+  "Only the direction of approach has been published: no distance, date or arrival window.": "Só a direção de aproximação foi publicada: sem distância, data ou janela de chegada.",
+  "An arrival window has been published. The stranglet's position is not known.": "Uma janela de chegada foi publicada. A posição do stranglet não é conhecida.",
+  "Impact date published. The stranglet's position is not known.": "Data do impacto publicada. A posição do stranglet não é conhecida.",
+  "Impact date published, with the stranglet's distance. It moves at 99.8% of light speed: it crosses Neptune's orbit about 4 hours before impact and Earth's about 8 minutes before.": "Data do impacto publicada, com a distância do stranglet. Ele viaja a 99,8% da velocidade da luz: cruza a órbita de Netuno cerca de 4 horas antes do impacto e a da Terra cerca de 8 minutos antes.",
+  "From the forecast published to the party on the Solar Line.": "A partir da previsão publicada ao grupo na Solar Line.",
+  "From the forecast published to the party on the Solar Line. Your private schedule is never read here.": "A partir da previsão publicada ao grupo na Solar Line. Seu cronograma privado nunca é lido aqui.",
+  "Nothing published on the Solar Line": "Nada publicado na Solar Line", "The stranglet's approach, as published on the Solar Line": "A aproximação do stranglet, como publicada na Solar Line",
+  "Outer Oort cloud": "Nuvem de Oort externa", "Inner Oort cloud": "Nuvem de Oort interna", Heliopause: "Heliopausa", "Kuiper belt": "Cinturão de Kuiper",
+  "Neptune's orbit": "Órbita de Netuno", "Jupiter's orbit": "Órbita de Júpiter", "Earth's orbit": "Órbita da Terra", "Mercury's orbit": "Órbita de Mercúrio",
+  "View on map": "Ver no mapa",
 };
 
 const MONTHS = { FEB: "FEV", APR: "ABR", MAY: "MAI", AUG: "AGO", SEP: "SET", OCT: "OUT", DEC: "DEZ" };
@@ -75,6 +92,8 @@ const PT_PATTERNS = [
   [/^Own solar orbit, (.+) AU$/, "Órbita solar própria, $1 UA"], [/^(.+), on the dusk terminator$/, "$1, no terminador do anoitecer"],
   [/^(.+), on the dawn terminator$/, "$1, no terminador do amanhecer"], [/^(.+), distributed$/, "$1, distribuída"],
   [/^Planet textures: (.+)$/, "Texturas: $1"],
+  [/^Arrival window · (.+)$/, "Janela de chegada · $1"], [/^Inside the forecast window · (.+)$/, "Dentro da janela prevista · $1"],
+  [/^Impact in (.+)$/, "Impacto em $1"], [/^opens in (.+)$/, "abre em $1"], [/^closes in (.+)$/, "fecha em $1"], [/^in (.+)$/, "em $1"],
   [/^([\d.]+) days$/, "$1 dias"], [/^([\d.]+) months$/, "$1 meses"], [/^· View$/, "· Vista"]
 ];
 
@@ -89,6 +108,7 @@ export function translate(text, lang) {
   let out = d.words[core];
   if (out == null) for (const [re, rep] of d.patterns) if (re.test(core)) { out = core.replace(re, rep); break; }
   out ??= core;
+  if (d.words === PT) out = out.replace(/\b([\d.]+) days\b/g, "$1 dias").replace(/\b([\d.]+) months\b/g, "$1 meses");
   out = out.replace(/\b(\d{2}) (FEB|APR|MAY|AUG|SEP|OCT|DEC) (\d{4})\b/g, (m, a, mon, y) => `${a} ${d.months[mon]} ${y}`);
   return out === core ? text : lead + out + tail;
 }

@@ -24,7 +24,7 @@
   const lang = q.get("lang") ?? "en";
   window.__lang = await (await fetch(`/modules/darkstar-system-map/lang/${lang}.json`)).json();
   const seed = (await (await fetch("/modules/darkstar-campaign-setting/data/contacts-seed.json")).json()).contacts;
-  const where = { "senator-marco-delgado": ["Mars Central Station", "mars", "mars-central-station"], holt: ["Andromeda Station", "earth", "andromeda-station"], "james-okoye": ["Helious O'Neill Habitat", null, "helious-habitat"] };
+  const where = { "senator-marco-delgado": ["Mars Central Station", "mars", "mars-central-station"], holt: ["Andromeda Station", "earth", "andromeda-station"], "james-okoye": ["Helios O'Neill Habitat", null, "helios-habitat"] };
   window.__contacts.push(...seed.map((c) => ({ ...c, tier: 2, place: where[c.id] ? { label: where[c.id][0], body: where[c.id][1], site: where[c.id][2] } : c.place })));
   try {
     await import("/modules/darkstar-system-map/scripts/astrogation.mjs");

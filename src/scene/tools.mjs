@@ -7,8 +7,11 @@ import { toScene } from "./scale.mjs";
 import { shipPosition } from "../ephemeris/navigation.mjs";
 import { lightSeconds, distance } from "../ephemeris/ephemeris.mjs";
 import * as S from "./shaders.mjs";
+import { threatAt } from "../data/threat.mjs";
 
-const ICE = new THREE.Color(0x9fd6ff), AMBER = new THREE.Color(0xffc98a), LANE = new THREE.Color(0x7fb8e0);
+const ICE = new THREE.Color(0x9fd6ff), AMBER = new THREE.Color(0xffc98a), LANE = new THREE.Color(0x7fb8e0), THREAT = new THREE.Color(0xff5a6e);
+/** The threat's approach line is drawn from this far out (au) to the Sun; beyond it the stranglet is off the map. */
+export const THREAT_EDGE_AU = 62;
 const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 function glowPoints(n, color) {
@@ -54,6 +57,15 @@ export class Instruments {
     this.lanes = [];
     this.lanePulses = glowPoints(60, LANE);
     this.group.add(this.lanePulses);
+    // the stranglet's approach (Solar Line, published forecast only)
+    this.threatLine = line(65, new THREE.LineDashedMaterial({ color: THREAT, transparent: true, opacity: 0.55, dashSize: 1, gapSize: 0.8, depthWrite: false }));
+    this.threatFlow = glowPoints(10, THREAT);
+    this.threatDot = glowPoints(1, new THREE.Color(1, 0.86, 0.92));
+    this.threatDot.geometry.attributes.size.array[0] = 16;
+    this.group.add(this.threatLine, this.threatFlow, this.threatDot);
+    this.threat = null;
+    this.threatNow = null;
+    this.threatLine.visible = this.threatFlow.visible = this.threatDot.visible = false;
     this.ruler = null;
     this.plan = null;
     this.hideRuler();
@@ -69,9 +81,26 @@ export class Instruments {
   setPlan(plan) { this.plan = plan; this.layout(); }
   hidePlan() { this.plan = null; this.path.visible = this.ticks.visible = this.flip.visible = this.ship.visible = false; }
 
-  /** Scene anchors the HUD labels: flip point, arrival ghost, ship. */
+  /* ------------------------------------------------------------------ threat */
+  setThreat(threat) { this.threat = threat; this.layout(); }
+
+  /** Where the threat's label sits: on the stranglet when it is on the map, otherwise at the edge of the approach. */
+  threatAnchor() {
+    const now = this.threatNow;
+    if (!this.threat || !now) return null;
+    const f = now.from, at = (r) => v(toScene({ x: f.x * r, y: f.y * r, z: f.z * r }, this.map.s));
+    if (now.position && now.distanceAU < THREAT_EDGE_AU) return { id: "threat", type: "threat", world: at(now.distanceAU), onMap: true };
+    // off the map: the label rides the approach line, outermost point first; the HUD keeps the first one on screen
+    const path = [];
+    for (let k = 0; k <= 24; k++) path.push(at(THREAT_EDGE_AU * Math.pow(0.4 / THREAT_EDGE_AU, k / 24)));
+    return { id: "threat", type: "threat", world: path[0], path, onMap: false };
+  }
+
+  /** Scene anchors the HUD labels: flip point, arrival ghost, ship, threat. */
   anchors() {
     const out = [];
+    const ta = this.threatAnchor();
+    if (ta) out.push(ta);
     if (this.plan) {
       const p = this.plan, s = this.map.s, at = (q) => v(toScene(q, s));
       const mid = { x: (p.depart.x + p.arrive.x) / 2, y: (p.depart.y + p.arrive.y) / 2, z: (p.depart.z + p.arrive.z) / 2 };
@@ -124,6 +153,17 @@ export class Instruments {
       this.path.visible = this.ticks.visible = this.flip.visible = true;
       this.updateShip();
     }
+    if (this.threat) {
+      const f = threatAt(this.threat, map.jd).from, pos = this.threatLine.geometry.attributes.position;
+      for (let k = 0; k <= 64; k++) { // log-spaced so the narrative scale keeps detail near the Sun
+        const r = 0.06 * Math.pow(THREAT_EDGE_AU / 0.06, k / 64), q = toScene({ x: f.x * r, y: f.y * r, z: f.z * r }, s);
+        pos.setXYZ(64 - k, q[0], q[1], q[2]);
+      }
+      pos.needsUpdate = true;
+      this.threatLine.computeLineDistances();
+      const len = this.threatLine.geometry.attributes.lineDistance.array[64] || 1;
+      this.threatLine.material.dashSize = len / 70; this.threatLine.material.gapSize = len / 110;
+    }
     for (const lane of this.lanes) {
       const a = lane.resolve(lane.route.from), b = lane.resolve(lane.route.to);
       lane.ok = !!(a && b);
@@ -154,7 +194,8 @@ export class Instruments {
   /** Per frame: pulses travel; everything fades out when the view closes in on a planet. */
   frame(closeness, layers) {
     const map = this.map, t = map.time;
-    for (const pts of [this.rulerPulse, this.ticks, this.flip, this.ship, this.lanePulses]) pts.material.uniforms.pixelRatio.value = map.renderer.getPixelRatio();
+    for (const pts of [this.rulerPulse, this.ticks, this.flip, this.ship, this.lanePulses, this.threatFlow, this.threatDot]) pts.material.uniforms.pixelRatio.value = map.renderer.getPixelRatio();
+    this.frameThreat(t, closeness, layers);
     if (this.ruler && this.rulerA) {
       // the pulse crosses in 2.5–6 s whatever the distance; true time is in the panel
       const secs = lightSeconds(distance(map.endpointAU(this.ruler.a), map.endpointAU(this.ruler.b)));
@@ -192,5 +233,31 @@ export class Instruments {
     for (; i < 60; i++) alpha.array[i] = 0;
     pos.needsUpdate = alpha.needsUpdate = lp.attributes.size.needsUpdate = true;
     this.lanePulses.visible = layers.routes;
+  }
+
+  /** The approach: a dashed line in from the edge, red pulses flowing to the Sun, and the stranglet once it is close. */
+  frameThreat(t, closeness, layers) {
+    const map = this.map, now = (this.threatNow = this.threat ? threatAt(this.threat, map.jd) : null);
+    const fade = 1 - closeness, on = !!now && layers.threats !== false && fade > 0.01;
+    this.threatLine.visible = this.threatFlow.visible = on;
+    this.threatDot.visible = on && !!now?.position && now.distanceAU < THREAT_EDGE_AU;
+    if (!on) return;
+    const s = map.s, f = now.from, at = (r) => toScene({ x: f.x * r, y: f.y * r, z: f.z * r }, s);
+    // with the stranglet on the map, only the stretch ahead of it is still to come
+    const outer = this.threatDot.visible ? now.distanceAU : THREAT_EDGE_AU;
+    this.threatLine.material.opacity = 0.5 * fade;
+    const g = this.threatFlow.geometry, pos = g.attributes.position, alpha = g.attributes.alpha;
+    for (let i = 0; i < 10; i++) {
+      const k = ((t / 14 + i / 10) % 1), r = 0.06 * Math.pow(outer / 0.06, 1 - k), q = at(r);
+      pos.setXYZ(i, q[0], q[1], q[2]);
+      alpha.array[i] = 0.9 * fade * Math.sin(Math.PI * k);
+      g.attributes.size.array[i] = 7;
+    }
+    pos.needsUpdate = alpha.needsUpdate = g.attributes.size.needsUpdate = true;
+    if (this.threatDot.visible) {
+      const q = at(now.distanceAU), d = this.threatDot.geometry;
+      d.attributes.position.setXYZ(0, q[0], q[1], q[2]); d.attributes.position.needsUpdate = true;
+      d.attributes.alpha.array[0] = fade * (0.85 + 0.15 * Math.sin(t * 6)); d.attributes.alpha.needsUpdate = true;
+    }
   }
 }

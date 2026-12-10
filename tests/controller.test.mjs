@@ -30,10 +30,10 @@ test("Show to all never carries a hidden site or a signal: the focus falls back 
   hud.selectedPlace = PLACES.find((p) => p.id === "prophets-cathedral");
   let v = ctl.viewState();
   assert.equal(v.focus, "sun"); assert.equal(v.site, null);
-  map.track = "site:helious-habitat";
+  map.track = "site:helios-habitat";
   hud.selectedPlace = PLACES.find((p) => p.id === "genesis-project");
   v = ctl.viewState();
-  assert.equal(v.focus, "site:helious-habitat"); assert.equal(v.site, null);
+  assert.equal(v.focus, "site:helios-habitat"); assert.equal(v.site, null);
   hud.selectedPlace = PLACES.find((p) => p.id === "mars-central-station");
   assert.equal(ctl.viewState().site, "mars-central-station");
 });
@@ -82,4 +82,31 @@ test("interface translation: phrases and composed lines in Portuguese, names unt
   assert.equal(translate(" Arrival · 29 DEC 2527 ", "pt-BR"), " Chegada · 29 DEZ 2527 ");
   assert.equal(translate("Mars Central Station", "pt-BR"), "Mars Central Station");
   assert.equal(translate("Plot course", "en"), "Plot course");
+});
+
+test("measure: another module opens the ruler or the planner between two endpoints, at its date and acceleration", () => {
+  const { map, hud } = fakes();
+  map.bodies.set("jupiter", {});
+  const ctl = new MapController(map, hud, { places: PLACES, gm: false, routes: [] });
+  ctl.measure("ruler", "earth", "mars-central-station", { jd: 2600010 });
+  assert.equal(map.jd, 2600010); assert.equal(ctl.followWorld, false);
+  assert.equal(ctl.tool.tool, "ruler"); assert.equal(ctl.tool.from.id, "earth"); assert.equal(ctl.tool.to.place.id, "mars-central-station");
+  assert.ok(ctl.tool.ruler.oneWay > 0);
+  ctl.measure("planner", "helios-habitat", "jupiter", { gees: 1 });
+  assert.equal(ctl.tool.profile, "military"); assert.equal(ctl.tool.from.place.id, "helios-habitat");
+  assert.ok(ctl.tool.plan.seconds > 0);
+  ctl.measure("planner", "earth", "mars", { gees: 0.3 });
+  assert.equal(ctl.tool.profile, "custom"); assert.equal(ctl.tool.gees, 0.3);
+});
+
+test("threat: the controller hands the published forecast to the scene and the HUD, and clears it", () => {
+  const { map, hud } = fakes();
+  let scene = "unset", shown = "unset";
+  map.instruments.setThreat = (t) => { scene = t; };
+  hud.setThreat = (t) => { shown = t; };
+  const ctl = new MapController(map, hud, { places: PLACES, gm: false, routes: [] });
+  ctl.setThreat({ state: "none" });
+  assert.deepEqual([scene, shown], [{ state: "none" }, { state: "none" }]);
+  ctl.setThreat(null);
+  assert.deepEqual([scene, shown], [null, null]);
 });

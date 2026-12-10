@@ -50,9 +50,9 @@ test("orbiting sites have the right periods", () => {
   assert.ok(base > 1.8 && base < 2.1, `low Mars orbit ≈ 2 h, got ${base}`);
 });
 
-test("own-orbit sites: Helious stays between Earth and Mars, the Crucible inside Mercury", () => {
+test("own-orbit sites: Helios stays between Earth and Mars, the Crucible inside Mercury", () => {
   for (let k = 0; k < 24; k++) {
-    const h = heliocentric(PLACE["helious-habitat"].anchor, jd + k * 30), r = Math.hypot(h.x, h.y, h.z);
+    const h = heliocentric(PLACE["helios-habitat"].anchor, jd + k * 30), r = Math.hypot(h.x, h.y, h.z);
     assert.ok(r > 1.1 && r < 1.4);
     const c = heliocentric(PLACE["void-crucible"].anchor, jd + k * 30);
     assert.ok(Math.hypot(c.x, c.y, c.z) < 0.387);
@@ -62,7 +62,7 @@ test("own-orbit sites: Helious stays between Earth and Mars, the Crucible inside
 test("levels: planet sites appear only around their body, system sites among the planets", () => {
   assert.equal(siteLevel(PLACE["arcadian-habitat"].anchor), "system");
   assert.equal(siteLevel(PLACE["temporal-observatory"].anchor), "planet");
-  assert.equal(siteLevel(PLACE["helious-habitat"].anchor), "system");
+  assert.equal(siteLevel(PLACE["helios-habitat"].anchor), "system");
   assert.equal(siteLevel(PLACE["new-shanghai"].anchor), "planet");
 });
 
@@ -91,7 +91,7 @@ test("search finds bodies and sites, accent- and case-blind, and never a signal"
   assert.ok(search("port c", { bodies, places: PLACES }).some((r) => r.id === "port-ceres"));
   assert.equal(search("genesis", { bodies, places: forPlayers(PLACES) }).length, 0);
   assert.equal(search("", { bodies, places: PLACES }).length, 0);
-  assert.equal(search("hélious", { bodies, places: PLACES })[0].id, "helious-habitat");
+  assert.equal(search("hélios", { bodies, places: PLACES })[0].id, "helios-habitat");
 });
 
 test("light from Mars to Earth on the campaign date is plausible (sanity of the base's lag)", () => {

@@ -173,6 +173,20 @@ export class MapController {
     this.compute();
   }
 
+  /** Open the ruler or the planner between two endpoints (ids), e.g. from another module's calculator. */
+  measure(name, from, to, { gees, jd } = {}) {
+    if (Number.isFinite(jd) && Math.abs(jd - this.map.jd) > 1e-6) { this.followWorld = false; this.playing = false; this.map.setDate(jd); }
+    this.openTool(name, to);
+    const a = from ? this.endpoint(from) : null;
+    if (a) this.tool.from = a;
+    if (name === "planner" && gees > 0) {
+      const named = Object.entries(PROFILES).find(([, p]) => Math.abs(p.g - gees) < 1e-9);
+      this.tool.profile = named ? named[0] : "custom"; this.tool.gees = gees;
+    }
+    this.compute({ keepDepart: false });
+    this.refresh();
+  }
+
   closeTool() {
     this.stopPreview();
     const wasEditor = this.tool?.tool === "editor";
@@ -255,6 +269,14 @@ export class MapController {
         if (t?.tool === data.tool && !data.to) this.closeTool();
         else this.openTool(data.tool, data.to);
         break;
+      case "threat": if (t) this.closeTool(); hud.openThreatDossier(); break;
+      case "threatwatch": // the last hours before impact: the stranglet crosses the system
+        if (this.threat?.state !== "exact") break;
+        this.followWorld = false; this.playing = false; this.speed = 0; this.stopPreview(); // 1 h/s: press play to watch it cross
+        this.setDate(this.threat.impact - 4.6 / 24);
+        map.focus("sun");
+        hud.openThreatDossier();
+        break;
       case "toolclose": this.closeTool(); break;
       case "pick": if (t) { t.picking = t.picking === data ? null : data; hud.renderTool(t); } break;
       case "swap": if (t) { [t.from, t.to] = [t.to, t.from]; this.compute(); } break;
@@ -290,6 +312,13 @@ export class MapController {
       case "speed": this.speed = (this.speed + 1) % SPEEDS.length; this.refresh(); break;
       case "quality": map.setQuality(QUALITIES[(QUALITIES.indexOf(map.quality) + 1) % QUALITIES.length]); this.refresh(); break;
     }
+  }
+
+  /** The stranglet's approach from the Solar Line's published forecast (null: nothing to draw). */
+  setThreat(threat) {
+    this.threat = threat ?? null;
+    this.map.instruments.setThreat(this.threat);
+    this.hud.setThreat(this.threat);
   }
 
   setDate(jd) {

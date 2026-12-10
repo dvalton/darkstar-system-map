@@ -10,7 +10,7 @@ const PRESETS = {
   earth: "focus=earth", jupiter: "focus=jupiter", saturn: "focus=saturn", world: "focus=earth&world=1",
   gm: "gm=1", ruler: "tool=ruler&to=earth", "ruler-real": "scale=real&tool=ruler&to=earth",
   planner: "tool=planner&to=port-ceres&profile=courier&at=0.4", "planner-real": "scale=real&tool=planner&to=port-ceres&profile=courier&at=0.4",
-  "planner-sun": "tool=planner&to=mercury&profile=liner", factions: "factions", "earth-contacts": "focus=earth", "gm-mars": "gm=1&focus=mars", helious: "site=helious-habitat", base: "focus=mars&site=dsc-mars-orbit-base", neptune: "gm=1&focus=neptune"
+  "planner-sun": "tool=planner&to=mercury&profile=liner", factions: "factions", "earth-contacts": "focus=earth", "gm-mars": "gm=1&focus=mars", helios: "site=helios-habitat", base: "focus=mars&site=dsc-mars-orbit-base", neptune: "gm=1&focus=neptune"
 };
 const frames = (process.argv[3] ?? Object.keys(PRESETS).join(",")).split(",");
 const [W, H] = (process.argv[4] ?? "1920x1080").split("x").map(Number);

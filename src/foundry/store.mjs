@@ -13,6 +13,7 @@ import { PLACES } from "../data/places.mjs";
 import { forPlayers } from "../data/sites.mjs";
 import { julianDate } from "../ephemeris/ephemeris.mjs";
 import { BODY } from "../data/bodies.mjs";
+import { readThreat } from "../data/threat.mjs";
 
 export const MOD = "darkstar-system-map";
 export const CS = "darkstar-campaign-setting";
@@ -146,6 +147,27 @@ export async function seed() {
   return true;
 }
 
+/** Renamed sites (old id → new id and the old default name). Applied once to the GM's list by the lead GM. */
+const RENAMED = { "helious-habitat": { id: "helios-habitat", from: "Helious O'Neill Habitat", name: "Helios O'Neill Habitat" } };
+
+/** Lead GM: carry renamed sites over in the master list, the party's place and session markers. */
+export async function migrate() {
+  if (!isLeadGM()) return false;
+  const list = await loadPlaces();
+  if (!list.some((p) => RENAMED[p.id])) return false;
+  // Helios was once also a DSC station at Venus: the GM settled it as the habitat between Earth and Mars.
+  const merged = list.filter((p) => !(p.id === "helios-habitat" && p.anchor?.body === "venus"));
+  const next = merged.map((p) => {
+    const r = RENAMED[p.id];
+    return r ? { ...p, id: r.id, name: p.name === r.from ? r.name : p.name } : p;
+  });
+  await savePlaces(next);
+  const party = readParty();
+  const r = party?.site && RENAMED[party.site];
+  if (r) await writeParty({ ...party, site: r.id, label: party.label === r.from ? r.name : party.label });
+  return true;
+}
+
 /** What this user may see: the GM's master list, or the published copy. */
 export const viewerPlaces = async () => (game.user.isGM ? loadPlaces() : publishedPlaces());
 
@@ -214,3 +236,21 @@ export function gameDate() {
 }
 
 export const worldJd = () => julianDate(gameDate());
+
+/* ------------------------------------------------------------------ threat: the Solar Line's PUBLISHED forecast only */
+
+export const SL = "darkstar-solar-line";
+/** Settings of the Solar Line this map may read. Its private schedule (privateUser/privateBrowser) is never touched. */
+export const SL_READS = Object.freeze(["public", "hudVisible"]);
+
+/** The projection the party sees on the Solar Line strip, or null. Players get nothing while the GM hides the strip. */
+export function solarProjection() {
+  if (!game.modules.get(SL)?.active) return null;
+  const get = (k) => { try { return game.settings.get(SL, k); } catch { return undefined; } };
+  if (!game.user.isGM && get("hudVisible") === false) return null;
+  return get("public") ?? null;
+}
+
+/** Solar Line instants are world-time seconds: place them on the map's calendar through the world clock. */
+export const worldToJd = (t) => worldJd() + (t - (game.time?.worldTime ?? 0)) / 86400;
+export const loadThreat = () => readThreat(solarProjection(), worldToJd);

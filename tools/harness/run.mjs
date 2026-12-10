@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 const ROOT = resolve("."), CS = resolve("../darkstar-campaign-setting");
 const out = process.argv[2] ?? "captures/harness";
-const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow"];
+const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow", "threat", "measure"];
 mkdirSync(out, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
 const server = createServer((req, res) => {
@@ -145,6 +145,70 @@ for (const s of scenarios) {
     await page.waitForTimeout(3000);
     assert.ok(await app(page, () => !!document.querySelector("#dsm-astrogation canvas")));
     ok("full screen, close (GPU freed) and reopen");
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+}
+for (const s of scenarios) {
+  if (s === "threat") {
+    const { page, errors } = await open("user=gm&sl=1", { width: 1440, height: 860 });
+    await page.waitForTimeout(3000);
+    await app(page, () => __app.ctl.action("focus", "sun"));
+    await page.waitForTimeout(4500);
+    const lbl = () => app(page, () => { const e = document.querySelector(".dsm-threat"); return e && !e.classList.contains("is-off") ? e.querySelector(".sub").textContent : null; });
+    assert.equal(await lbl(), "Approach · no arrival forecast");
+    assert.equal(await app(page, () => document.querySelector("[data-layer=threats]").disabled), false);
+    ok("no forecast: the approach arrow only");
+    // the GM publishes a forecast on the Solar Line: the open map follows
+    await app(page, () => game.settings.set("darkstar-solar-line", "public", { v: 1, state: "forecast", rev: 2, data: { start: 86400 * 388, end: 86400 * 1117 } }));
+    await page.waitForTimeout(800);
+    assert.match(await lbl(), /^Arrival window · 01 JAN 2529 – 31 DEC 2530$/);
+    await app(page, () => __app.ctl.action("threat"));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/threat-forecast.png` });
+    ok("forecast published → the map shows the window, live");
+    const impact = 86400 * 746 + 7 * 3600 + 33 * 60; // 25 Dec 2529 19:33 from 10 Dec 2527 12:00
+    await app(page, (t) => game.settings.set("darkstar-solar-line", "public", { v: 1, state: "exact", rev: 3, milestones: true, data: { impact: t } }), impact);
+    await page.waitForTimeout(800);
+    assert.match(await lbl(), /^Impact in /);
+    await page.click("[data-threatwatch]");
+    await page.waitForTimeout(4500);
+    const st = await app(page, () => ({ sub: document.querySelector(".dsm-threat .sub").textContent, dot: __app.map.instruments.threatDot.visible }));
+    assert.match(st.sub, /^Impact in 4 h 3\d min · \d+ AU$/); assert.equal(st.dot, true);
+    await page.screenshot({ path: `${out}/threat-final-hours.png` });
+    ok(`exact date → "Final hours": the stranglet on the map (${st.sub})`);
+    await app(page, (t) => game.settings.set("darkstar-solar-line", "public", { v: 1, state: "impact", rev: 4, data: { impact: t, ejection: t + 86400 * 17 } }), impact);
+    await page.waitForTimeout(800);
+    assert.equal(await lbl(), null);
+    assert.equal(await app(page, () => document.querySelector("[data-layer=threats]").disabled), true);
+    ok("after impact the threat leaves the map");
+    const reads = await app(page, () => [...new Set(window.__slReads)]);
+    assert.ok(reads.every((k) => ["public", "hudVisible"].includes(k)), reads.join(","));
+    ok(`Solar Line settings read: ${reads.join(", ")} (never the private schedule)`);
+    assert.deepEqual(errors, []);
+    await page.close();
+    const pl = await open("user=player&sl=1", { width: 1440, height: 860 });
+    await pl.page.waitForTimeout(2500);
+    await app(pl.page, () => game.settings.set("darkstar-solar-line", "hudVisible", false));
+    await pl.page.waitForTimeout(600);
+    assert.equal(await app(pl.page, () => __app.ctl.threat), null);
+    ok("player: nothing while the GM hides the Solar Line strip");
+    await pl.page.close();
+  }
+  if (s === "measure") {
+    const { page, errors } = await open("user=player", { width: 1440, height: 860 });
+    await page.waitForTimeout(2500);
+    await app(page, () => game.modules.get("darkstar-system-map").api.measure("earth", "helios-habitat", { tool: "ruler" }));
+    await page.waitForTimeout(800);
+    const t = await app(page, () => ({ tool: __app.ctl.tool?.tool, from: __app.ctl.tool?.from?.id, to: __app.ctl.tool?.to?.place?.id }));
+    assert.deepEqual(t, { tool: "ruler", from: "earth", to: "helios-habitat" });
+    await page.screenshot({ path: `${out}/measure-helios.png` });
+    const lag = await app(page, () => game.modules.get("darkstar-system-map").api.lag("helios-habitat", "dsc-mars-orbit-base"));
+    assert.ok(lag.seconds > 60);
+    await app(page, () => game.modules.get("darkstar-system-map").api.focus("luna-one"));
+    await page.waitForTimeout(3500);
+    const tr = await app(page, () => [__app.map.track, __app.map.tween?.id, __app.hud.selectedPlace?.id]); assert.equal(tr[2], "luna-one", JSON.stringify(tr)); assert.ok(["moon", "earth"].includes(tr[0] ?? tr[1]), JSON.stringify(tr));
+    ok("API for the Contact Index and the Photon Clock: measure, lag, focus (View on map)");
     assert.deepEqual(errors, []);
     await page.close();
   }

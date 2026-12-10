@@ -75,7 +75,7 @@ test("before any GM has opened the world, players see the setting's public sites
   assert.ok(!JSON.stringify(pub).includes("gmNote"));
 });
 
-test("ready (lead GM): exposes the API, seeds the 36 sites in the GM master and publishes the players' copy", async () => {
+test("ready (lead GM): exposes the API, seeds the 35 sites in the GM master and publishes the players' copy", async () => {
   await Promise.all(hooks.ready.map((f) => f()));
   const api = game.modules.get(MOD).api;
   for (const k of ["open", "focus", "showAll", "setPartyLocation", "sites"]) assert.equal(typeof api[k], "function", k);
@@ -116,7 +116,7 @@ test("moving the party writes the Campaign Setting's place: site, label and the 
   const api = game.modules.get(MOD).api;
   await api.setPartyLocation("luna-one");
   assert.deepEqual(settings.get(`${CS}.partyPlace`), { label: "Luna One", body: "earth", site: "luna-one", fromScene: false });
-  await api.setPartyLocation("helious-habitat");
+  await api.setPartyLocation("helios-habitat");
   assert.equal(settings.get(`${CS}.partyPlace`).body, null, "among the planets: no single world");
   await api.setPartyLocation("europa");
   assert.deepEqual(settings.get(`${CS}.partyPlace`), { label: "Europa", body: "jupiter", site: null, fromScene: false });
@@ -163,12 +163,75 @@ test("Show to all reaches players; with auto-open off they get a notice instead,
 
 test("sites offered to the contact editor carry the planet lag is measured from", async () => {
   const sites = game.modules.get(MOD).api.sites();
-  const luna = sites.find((s) => s.id === "luna-one"), helious = sites.find((s) => s.id === "helious-habitat");
-  assert.equal(luna.body, "earth"); assert.equal(helious.body, null);
+  const luna = sites.find((s) => s.id === "luna-one"), helios = sites.find((s) => s.id === "helios-habitat");
+  assert.equal(luna.body, "earth"); assert.equal(helios.body, null);
   assert.ok(!sites.some((s) => s.id === "earth-central-archives"), "networks have no point");
 });
 
 test("the world date comes from the core calendar when Simple Calendar is absent", () => {
   game.time.calendar = { years: { yearZero: 2500 }, timeToComponents: () => ({ year: 27, month: 11, dayOfMonth: 9, hour: 12, minute: 0 }) };
   assert.deepEqual(store.gameDate(), { year: 2527, month: 12, day: 10, hour: 12, minute: 0 });
+});
+
+test("lag and travel for other modules: between bodies and sites this user may see, at a date", async () => {
+  const api = game.modules.get(MOD).api;
+  const { julianDate, distanceAU, lightSeconds } = await import("../src/ephemeris/ephemeris.mjs");
+  const when = { year: 2527, month: 12, day: 10, hour: 12 };
+  const l = api.lag("earth", "mars", when);
+  assert.ok(Math.abs(l.au - distanceAU("earth", "mars", julianDate(when))) < 1e-9);
+  assert.ok(Math.abs(l.seconds - lightSeconds(l.au)) < 1e-9);
+  assert.ok(api.lag("earth", "helios-habitat", when).au > 0.05, "a site among the planets");
+  assert.equal(api.lag("earth", "nowhere", when), null);
+  const t = api.travel("luna-one", "mars-central-station", 0.1, when);
+  assert.ok(t.seconds > 5 * 86400 && t.seconds < 30 * 86400, String(t.seconds / 86400));
+  assert.ok(t.arrivalJd > julianDate(when));
+  assert.equal(api.travel("earth", "mars", 0, when), null);
+  assert.ok(api.lag("earth", "mars").seconds > 0, "defaults to the world's date");
+});
+
+test("threat: only the Solar Line's published projection and strip visibility are read, never its private schedule", async () => {
+  const SL = "darkstar-solar-line", reads = [];
+  const realGet = game.settings.get;
+  game.settings.get = (m, k) => { if (m === SL) reads.push(k); return realGet(m, k); };
+  try {
+    assert.equal(store.loadThreat(), null, "no Solar Line: nothing");
+    game.modules.set(SL, { active: true });
+    settings.set(`${SL}.privateUser`, { impact: 123 });
+    settings.set(`${SL}.hudVisible`, true);
+    settings.set(`${SL}.public`, { v: 1, state: "forecast", rev: 2, data: { start: 86400, end: 86400 * 11 } });
+    const th = store.loadThreat();
+    assert.equal(th.state, "forecast");
+    assert.ok(Math.abs(th.end - th.start - 10) < 1e-9, "world seconds become days on the map's calendar");
+    assert.ok(Math.abs(th.start - (store.worldJd() + 1)) < 1e-9);
+    game.user = users[1];
+    settings.set(`${SL}.hudVisible`, false);
+    assert.equal(store.loadThreat(), null, "players: nothing while the GM hides the strip");
+    settings.set(`${SL}.hudVisible`, true);
+    assert.equal(store.loadThreat().state, "forecast");
+    settings.set(`${SL}.public`, { v: 1, state: "impact", data: { impact: 10, ejection: 20 } });
+    assert.equal(store.loadThreat(), null, "after impact it leaves the map");
+    game.user = users[0];
+    assert.ok(reads.length > 0 && reads.every((k) => store.SL_READS.includes(k)), reads.join(","));
+  } finally {
+    game.settings.get = realGet;
+    game.modules.delete(SL);
+  }
+});
+
+test("migration: the old Helious site becomes Helios between Earth and Mars, and the Venus duplicate goes", async () => {
+  const master = await store.loadPlaces();
+  const old = master.filter((p) => p.id !== "helios-habitat").concat(
+    { ...master.find((p) => p.id === "helios-habitat"), id: "helious-habitat", name: "Helious O'Neill Habitat" },
+    { id: "helios-habitat", name: "Helios Habitat", faction: "dsc", anchor: { type: "orbit", body: "venus", altKm: 25000 }, visibility: "revealed", summary: "x" });
+  await store.savePlaces(old);
+  settings.set(`${CS}.partyPlace`, { label: "Helious O'Neill Habitat", body: null, site: "helious-habitat", fromScene: false });
+  assert.equal(await store.migrate(), true);
+  const now = await store.loadPlaces();
+  assert.equal(now.filter((p) => p.id === "helios-habitat").length, 1);
+  const h = now.find((p) => p.id === "helios-habitat");
+  assert.equal(h.name, "Helios O'Neill Habitat"); assert.equal(h.anchor.type, "helio");
+  assert.ok(!now.some((p) => p.id === "helious-habitat"));
+  assert.deepEqual([store.readParty().site, store.readParty().label], ["helios-habitat", "Helios O'Neill Habitat"]);
+  assert.ok(store.publishedPlaces().some((p) => p.id === "helios-habitat"));
+  assert.equal(await store.migrate(), false, "once");
 });

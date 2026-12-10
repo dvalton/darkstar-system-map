@@ -78,7 +78,7 @@ export class SystemMap {
     this.scaleTween = null;
     this.track = "sun";
     this.closeness = 0;
-    this.layers = { orbits: true, grid: true, belt: true, routes: true };
+    this.layers = { orbits: true, grid: true, belt: true, routes: true, threats: true };
     this.listeners = new Set();
   }
 
