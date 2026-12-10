@@ -21,7 +21,8 @@ The interface is in English for everyone, whatever language each player's Foundr
   the party, a sample burn, the brief, and the contacts there. Each dossier opens on a technical drawing of the
   site (station, ring, O'Neill cylinder, dome, tower, dish, shipyard, asteroid, wreck…) or on the GM's own image.
 - **Contacts, live.** The map reads the Contact Index: each contact appears where their whereabouts say (a map site or
-  a world), with their portrait. Change a contact's whereabouts and the open map follows at once. Players see only
+  a world), with their portrait. Dossiers show the Contact Index's own cards (status, attitude, trust), the dead last; a
+  click opens the Contact Index. Change a contact's whereabouts and the open map follows at once. Players see only
   what the Contact Index shows them.
 - **Light ruler.** One-way and round-trip signal delay between any two worlds or sites, drawn as a pulse of light.
 - **Route planner.** Flip-and-burn (brachistochrone) trips to a moving target: travel time, flip point, arrival date,

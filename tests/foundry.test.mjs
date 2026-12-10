@@ -247,3 +247,21 @@ test("migration 1.0: sites saved before 1.0 get their kind; a GM's own sites and
   assert.equal(await store.migrate(), false);
   assert.ok(store.normalizePlace({ id: "x", kind: "ring", image: "a.webp" }).image === "a.webp");
 });
+
+test("contacts: with Campaign Setting 1.9+ the map takes the Contact Index's own cards; the dead come last", async () => {
+  csApi.contacts.cards = async () => [
+    { id: "a", name: "Alive", role: "r", img: "a.webp", status: "active", place: { body: "mars", site: "mars-central-station" }, html: '<button class="dci-card is-embed" data-id="a"></button>' },
+    { id: "d", name: "Dead", role: "r", img: "d.webp", status: "deceased", place: { body: "mars", site: "mars-central-station" }, html: '<button class="dci-card is-embed" data-id="d" data-status="deceased"></button>' },
+    { id: "m", name: "Missing", role: "r", img: "m.webp", status: "missing", place: null, html: "<button></button>" }
+  ];
+  try {
+    const list = await store.loadContacts();
+    assert.deepEqual(list.map((c) => [c.id, c.status, c.place.site ?? null]), [["a", "active", "mars-central-station"], ["d", "deceased", "mars-central-station"], ["m", "missing", null]]);
+    const { Hud } = await import("../src/ui/hud.mjs");
+    const html = Hud.prototype.peopleHtml.call({}, [list[1], list[0]]);
+    assert.match(html, /^<div class="dci-embed is-compact">/);
+    assert.ok(html.indexOf('data-id="a"') < html.indexOf('data-id="d"'), "the dead last");
+    const plain = Hud.prototype.peopleHtml.call({ face: (c) => c.img }, [{ name: "Old", role: "x", img: "o.webp", status: "missing" }]);
+    assert.match(plain, /dsm-person" data-status="missing"/, "without the cards: the map's own row, with the status");
+  } finally { delete csApi.contacts.cards; }
+});

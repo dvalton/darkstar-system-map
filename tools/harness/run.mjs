@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 const ROOT = resolve("."), CS = resolve("../darkstar-campaign-setting");
 const out = process.argv[2] ?? "captures/harness";
-const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow", "threat", "measure", "opening", "auto", "figures"];
+const scenarios = process.argv.slice(3).length ? process.argv.slice(3) : ["gm", "player", "pt", "flow", "threat", "measure", "opening", "auto", "figures", "people"];
 mkdirSync(out, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
 const server = createServer((req, res) => {
@@ -293,6 +293,41 @@ for (const s of scenarios) {
     const pub = await app(page, () => game.journal.find((j) => j.getFlag("darkstar-system-map", "astrogation") === "public").pages[0].getFlag("darkstar-system-map", "data").places.find((p) => p.id === "the-spire").image);
     assert.match(pub, /mars\.webp$/);
     ok("site drawings by kind; the GM's image replaces the drawing and is published to players");
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+}
+for (const s of scenarios) {
+  if (s === "people") {
+    const { page, errors } = await open("user=gm", { width: 1440, height: 860 });
+    await page.waitForTimeout(3000);
+    await app(page, () => __app.ctl.action("site", "mars-central-station"));
+    await page.waitForTimeout(3500);
+    const cards = await app(page, () => [...document.querySelector(".dsm-dossier .dci-embed").querySelectorAll(".dci-card")].map((c) => [c.dataset.id, c.dataset.status]));
+    const around = await app(page, () => [...document.querySelectorAll(".dsm-dossier .dsm-sec h3")].map((h) => h.textContent));
+    assert.ok(around.includes("Contacts here") && around.includes("Elsewhere on Mars"), around.join(" | "));
+    assert.ok(cards.length >= 2, JSON.stringify(cards));
+    assert.equal(cards.at(-1)[1], "deceased", "the dead last: " + JSON.stringify(cards));
+    assert.ok(cards.some(([id]) => id === "senator-marco-delgado"));
+    await page.screenshot({ path: `${out}/people-site.png` });
+    await app(page, () => { const db = document.querySelector(".dsm-dossier .dsm-db"); db.scrollTop = db.scrollHeight; });
+    await page.waitForTimeout(300);
+    await page.locator(".dsm-dossier:not(.dsm-tool)").screenshot({ path: `${out}/people-site-cards.png` });
+    const faces = await app(page, () => [...document.querySelectorAll(".dsm-facerow img")].map((i) => i.dataset.status));
+    assert.ok(faces.includes("deceased") || faces.includes("missing"), faces.join(","));
+    await page.click('.dsm-dossier .dci-card[data-id="senator-marco-delgado"]');
+    await page.waitForTimeout(300);
+    assert.equal(await app(page, () => window.__opened), "senator-marco-delgado");
+    ok(`site dossier: the Contact Index's own cards (${cards.map((c) => c[1]).join(", ")}), dead last; faces carry the status; a click opens the Contact Index`);
+    await app(page, () => __app.ctl.action("focus", "mars"));
+    await page.waitForTimeout(3500);
+    await app(page, () => __app.ctl.action("body", "mars"));
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${out}/people-world.png` });
+    assert.ok(await app(page, () => document.querySelectorAll(".dsm-dossier .dci-embed .dci-card").length) >= 3);
+    ok("world dossier: everyone on Mars, as cards");
+    const wide = await app(page, () => [...document.querySelectorAll(".dci-embed .dci-card")].map((b) => b.getBoundingClientRect().height));
+    assert.ok(wide.every((h) => h > 50 && h < 140), "Foundry's button style doesn't squash the cards: " + wide.join(","));
     assert.deepEqual(errors, []);
     await page.close();
   }

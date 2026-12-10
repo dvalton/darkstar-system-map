@@ -160,7 +160,7 @@ export class Hud {
     this.bindClock();
     const act = (type, data) => this.onAction(type, data);
     this.root.addEventListener("click", (ev) => {
-      const t = ev.target.closest("[data-layer],[data-scale],[data-step],[data-play],[data-speed],[data-now],[data-quality],[data-crumb],[data-body],[data-site],[data-close],[data-centre],[data-gm],[data-result],[data-tool],[data-pick],[data-swap],[data-profile],[data-tact],[data-open],[data-host],[data-threat],[data-threatwatch]");
+      const t = ev.target.closest("[data-layer],[data-scale],[data-step],[data-play],[data-speed],[data-now],[data-quality],[data-crumb],[data-body],[data-site],[data-close],[data-centre],[data-gm],[data-result],[data-tool],[data-pick],[data-swap],[data-profile],[data-tact],[data-open],[data-host],[data-threat],[data-threatwatch],[data-action='open-contact']");
       if (!t) return;
       ev.stopPropagation();
       const d = t.dataset;
@@ -190,6 +190,7 @@ export class Hud {
       else if (d.body) act("focus", d.body);
       else if (d.site) act("site", d.site);
       else if ("threat" in d) act("threat");
+      else if (d.action === "open-contact") act("contact", d.id);
       else if ("threatwatch" in d) act("threatwatch");
       else if ("close" in d) act("close");
       else if (d.centre) act("focus", d.centre);
@@ -621,7 +622,10 @@ export class Hud {
     const map = this.map, a = place.anchor, body = a.body;
     const bname = map.bodies.get(body)?.def.name ?? "Deep space";
     const { ls, burn } = this.reach(place, body);
-    const people = this.contacts.filter((c) => (place.contacts ?? []).includes(c.id) || (c.place?.body && c.place.body === body && a.type !== "helio"));
+    // here: at this site (or listed by it); around: on the same world, at no site this viewer knows
+    const known = (sid) => sid && this.places.some((p) => p.id === sid && p.name);
+    const here = this.contacts.filter((c) => (place.contacts ?? []).includes(c.id) || c.place?.site === place.id);
+    const around = body && a.type !== "helio" ? this.contacts.filter((c) => !here.includes(c) && c.place?.body === body && !known(c.place?.site)) : [];
     const gmChips = this.gm ? `${place.visibility !== "revealed" ? `<span class="dsm-chip is-vis">${esc(place.visibility)}</span>` : ""}${place.proposed ? '<span class="dsm-chip is-prop">Proposed anchor</span>' : ""}` : "";
     this.dossierEl.innerHTML = `
       <header class="dsm-dh">
@@ -638,9 +642,8 @@ export class Hud {
           ${place.party ? "" : this.lagRows(ls, burn, 0.1, a.body && this.map.familyOf(a.body) === this.map.familyOf(this.party))}
         </dl>
         <div class="dsm-sec"><h3>Brief</h3><p>${esc(place.summary)}</p></div>
-        ${people.length ? `<div class="dsm-sec"><h3>${place.contacts?.length ? "Contacts" : `Contacts on ${esc(bname)}`}</h3><div class="dsm-people">
-          ${people.map((c) => `<div class="dsm-person"><img src="${esc(this.face(c))}" alt=""><div><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div></div>`).join("")}
-        </div></div>` : ""}
+        ${here.length ? `<div class="dsm-sec"><h3>Contacts here</h3>${this.peopleHtml(here)}</div>` : ""}
+        ${around.length ? `<div class="dsm-sec"><h3>Elsewhere on ${esc(bname)}</h3>${this.peopleHtml(around)}</div>` : ""}
         ${this.gm && place.gmNote ? `<div class="dsm-sec"><h3>GM note</h3><p>${esc(place.gmNote)}</p></div>` : ""}
       </div>
       <footer class="dsm-df">
@@ -661,7 +664,7 @@ export class Hud {
     const signals = here.filter((p) => !p.name).length;
     const networks = here.filter((p) => p.anchor.type === "none");
     const moons = [...map.bodies.values()].filter((m) => m.def.parent === id);
-    const people = this.contacts.filter((c) => c.place?.body === id);
+    const people = this.contacts.filter((c) => c.place?.body === id || (c.place?.site && here.some((p) => p.id === c.place.site)));
     this.dossierEl.innerHTML = `
       <header class="dsm-dh">
         <p class="dsm-k">World dossier · ${esc(KIND[b.def.kind] ?? "")}</p>
@@ -681,9 +684,7 @@ export class Hud {
         </ul></div>` : ""}
         ${networks.length || info.notes?.length ? `<div class="dsm-sec"><h3>Networks</h3><ul class="dsm-notes">
           ${networks.map((p) => `<li><b>${esc(p.name)}</b>${esc(p.summary)}</li>`).join("")}${(info.notes ?? []).map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
-        ${people.length ? `<div class="dsm-sec"><h3>Contacts on ${esc(b.def.name)}</h3><div class="dsm-people">
-          ${people.map((c) => `<div class="dsm-person"><img src="${esc(this.face(c))}" alt=""><div><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div></div>`).join("")}
-        </div></div>` : ""}
+        ${people.length ? `<div class="dsm-sec"><h3>Contacts on ${esc(b.def.name)}</h3>${this.peopleHtml(people)}</div>` : ""}
       </div>
       <footer class="dsm-df">
         <button type="button" class="dsm-btn is-primary" data-open="planner" data-to="body:${esc(id)}">${icon("route")}Plot course</button>
@@ -692,14 +693,27 @@ export class Hud {
       </footer>`;
   }
 
+  /**
+   * Contacts in a dossier: the Contact Index's own cards when it offers them (status, attitude, trust, as there), else
+   * a plain portrait row. The living first, the dead last, as the GM asked.
+   */
+  peopleHtml(list) {
+    const rank = (c) => (c.status === "deceased" ? 1 : 0);
+    const sorted = [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    if (sorted.every((c) => c.html)) return `<div class="dci-embed is-compact">${sorted.map((c) => c.html).join("")}</div>`;
+    return `<div class="dsm-people">${sorted.map((c) => `<div class="dsm-person" data-status="${esc(c.status ?? "active")}"><img src="${esc(this.face(c))}" alt=""><div><b>${esc(c.name)}</b><span>${esc(c.role)}</span></div></div>`).join("")}</div>`;
+  }
+
   /** Up to three portraits of contacts on a world (more as +N); their names on hover. */
   facesHtml(bodyId, siteId = null) {
     const shown = (sid) => sid && this.places.some((p) => p.id === sid && p.name);
     const here = siteId ? this.contacts.filter((c) => c.place?.site === siteId)
       : this.contacts.filter((c) => c.place?.body === bodyId && !shown(c.place?.site));
     if (!here.length) return "";
-    const names = here.map((c) => c.name).join(", ");
-    return `<span class="dsm-facerow" title="${esc(names)}">${here.slice(0, 3).map((c) => `<img src="${esc(this.face(c))}" alt="">`).join("")}${here.length > 3 ? `<em>+${here.length - 3}</em>` : ""}</span>`;
+    const names = here.map((c) => (c.status && c.status !== "active" ? `${c.name} (${c.status})` : c.name)).join(", ");
+    const rank = (c) => (c.status === "deceased" ? 1 : 0);
+    const shownFaces = [...here].sort((a, b) => rank(a) - rank(b)).slice(0, 3);
+    return `<span class="dsm-facerow" title="${esc(names)}">${shownFaces.map((c) => `<img src="${esc(this.face(c))}" alt="" data-status="${esc(c.status ?? "active")}">`).join("")}${here.length > 3 ? `<em>+${here.length - 3}</em>` : ""}</span>`;
   }
 
   /** Portrait URL: in Foundry the contact's own image path; in the stand-alone page a local copy. */

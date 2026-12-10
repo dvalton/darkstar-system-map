@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- **Contacts in the dossiers look as they do in the Contact Index.** With Campaign Setting 1.9, a site's dossier lists the Contact Index's own cards: status (missing with a dashed amber ring, deceased in grey with the name struck through, detained, compromised, turned), attitude, faction, trust. A click opens the Contact Index on that contact. The dead come last.
+- **Who is where:** a site's dossier now shows the contacts at that site ("Contacts here") and, separately, those elsewhere on the same world at no known site. Before, every contact on the world appeared at every one of its sites.
+- **Faces on the map** carry the status too (grey with a slash, dashed amber ring…), and their names on hover say it.
+- Fix: a world dossier lists contacts at its sites as well as those on the world itself.
+
 ## 1.0.2
 
 - **Fix: the GM saw planets and moons but none of the setting's sites.** On a world's first run, the map could create its GM list twice at the same moment; after a reload it picked the empty copy. The map now creates it once, picks the copy that holds the sites (the most recently saved) and, if the GM's list ever comes back empty, restores the setting's sites. Players were not affected.

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Astrogation harness</title>
 <link rel="stylesheet" href="/modules/darkstar-system-map/styles/astrogation.css">
+<link rel="stylesheet" href="/modules/darkstar-campaign-setting/styles/contacts.css">
 <style>
   html, body { margin: 0; height: 100%; background: #2a2a2a; font-family: Signika, sans-serif; overflow: hidden; }
   /* Imitation of Foundry v13/v14 core form styling that leaks into module windows. */
@@ -29,6 +30,18 @@
   const seed = (await (await fetch("/modules/darkstar-campaign-setting/data/contacts-seed.json")).json()).contacts;
   const where = { "senator-marco-delgado": ["Mars Central Station", "mars", "mars-central-station"], holt: ["Andromeda Station", "earth", "andromeda-station"], "james-okoye": ["Helios O'Neill Habitat", null, "helios-habitat"] };
   window.__contacts.push(...seed.map((c) => ({ ...c, tier: 2, place: where[c.id] ? { label: where[c.id][0], body: where[c.id][1], site: where[c.id][2] } : c.place })));
+  // statuses to see on the map, as the Contact Index shows them
+  const status = { "ambassador-yuki-tanaka": "missing", "dr-elena-vasquez": "deceased" };
+  for (const c of window.__contacts) if (status[c.id]) c.status = status[c.id];
+  for (const c of window.__contacts) if (c.id === "dr-elena-vasquez") c.place = { label: "Mars Central Station", body: "mars", site: "mars-central-station" };
+  if (q.get("cards") !== "0") {
+    // the Campaign Setting 1.9 cards, built by its own code
+    const { card, portraitHtml } = await import("/modules/darkstar-campaign-setting/scripts/contacts/view.mjs");
+    const { project } = await import("/modules/darkstar-campaign-setting/scripts/contacts/model.mjs");
+    const t = (k) => ({ "Status.missing": "Missing", "Status.deceased": "Deceased", "Fac.dsc": "DSC", "Fac.federation": "Federation", "Fac.mars": "Mars", OpenInIndex: "Open in the Contact Index" })[k] ?? k.split(".").pop();
+    window.__cards = () => window.__contacts.filter((c) => !c.hidden).map((c) => { const p = project(c, game.user.isGM ? 4 : c.tier);
+      return { id: p.id, name: p.name, role: p.fields.role?.value ?? "", img: p.img, status: p.fields.status?.value ?? "active", place: p.fields.place?.value ?? null, html: card(p, { t, embed: true }), face: portraitHtml(p) }; });
+  }
   try {
     await import("/modules/darkstar-system-map/scripts/astrogation.mjs");
     await window.__boot();

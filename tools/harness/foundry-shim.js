@@ -102,7 +102,7 @@
     journal: journals, packs: { get: (id) => packs.get(id) ?? null },
     i18n: { lang, localize: (k) => get(window.__lang ?? {}, k) ?? k, format: (k, d) => (get(window.__lang ?? {}, k) ?? k).replace(/\{(\w+)\}/g, (m, x) => d?.[x] ?? m) },
     modules: new Map([[MOD, { active: true }], [CS, { active: true, api: {
-      contacts: { list: async () => (isGM ? window.__contacts : window.__contacts.map((c) => ({ id: c.id, name: c.name, img: c.img, fields: { role: { value: c.role }, place: c.tier >= 2 ? { value: c.place } : { redacted: "m" } } }))) },
+      contacts: { opened: [], open: (id) => window.__opened = id, get cards() { return window.__cards ? async () => window.__cards() : undefined; }, list: async () => (isGM ? window.__contacts : window.__contacts.map((c) => ({ id: c.id, name: c.name, img: c.img, fields: { role: { value: c.role }, place: c.tier >= 2 ? { value: c.place } : { redacted: "m" } } }))) },
       party: { get: () => settings.get(`${CS}.partyPlace`), set: async (p) => game.settings.set(CS, "partyPlace", { ...p, fromScene: false }) }
     } }], ...(qs.has("sl") ? [["darkstar-solar-line", { active: true }]] : [])]),
     settings: {

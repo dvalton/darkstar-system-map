@@ -8,7 +8,7 @@ import { Hud, fmtDate } from "../ui/hud.mjs";
 import { MapController } from "../ui/controller.mjs";
 import { fmtDuration } from "../ephemeris/ephemeris.mjs";
 import {
-  MOD, viewerPlaces, savePlaces, getMarkers, setMarkers, readParty, writeParty, lagBody, loadContacts, worldJd, publishedPlaces, loadThreat
+  MOD, CS, viewerPlaces, savePlaces, getMarkers, setMarkers, readParty, writeParty, lagBody, loadContacts, worldJd, publishedPlaces, loadThreat
 } from "./store.mjs";
 import { BODY } from "../data/bodies.mjs";
 import { siteLevel } from "../data/sites.mjs";
@@ -204,6 +204,8 @@ export class Astrogation extends ApplicationV2 {
         const id = `marker-${foundry.utils.randomID(8)}`;
         await setMarkers([...getMarkers(), { id, name: String(label).slice(0, 60), summary: "", anchor }]);
       },
+      /** A contact card in a dossier: open the Contact Index on that contact. */
+      opencontact(id) { game.modules.get(CS)?.api?.contacts?.open?.(id); },
       /** Site editor: choose the image with Foundry's file browser. */
       pickimage() {
         const input = app.element?.querySelector(".dsm-editor [name=image]");

@@ -235,6 +235,11 @@ export function lagBody(bodyId) {
  */
 export async function loadContacts() {
   const api = game.modules.get(CS)?.api?.contacts;
+  // Campaign Setting 1.9+: its own cards (status, attitude, trust…), exactly as the Contact Index shows them to this user
+  if (api?.cards) {
+    const cards = (await api.cards()) ?? [];
+    return cards.map((c) => ({ id: c.id, name: c.name, role: c.role ?? "", img: c.img ?? "", status: c.status ?? "active", place: { ...(c.place ?? {}) }, html: c.html ?? "" }));
+  }
   if (!api?.list) return [];
   const list = (await api.list()) ?? [];
   return list.filter((c) => !c.hidden).map((c) => {

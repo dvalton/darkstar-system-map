@@ -288,6 +288,7 @@ export class MapController {
         break;
       case "toolclose": this.closeTool(); break;
       case "openingskip": this.skipOpening(); break;
+      case "contact": this.host?.opencontact?.(data); break; // the Contact Index, on that contact
       case "pick": if (t) { t.picking = t.picking === data ? null : data; hud.renderTool(t); } break;
       case "swap": if (t) { [t.from, t.to] = [t.to, t.from]; this.compute(); } break;
       case "profile":

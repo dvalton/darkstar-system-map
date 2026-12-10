@@ -350,3 +350,13 @@
 .dsm .dsm-editor .dsm-frow .dsm-btn { flex: none; width: auto; }
 .dsm.is-opening-card .dsm-labels, .dsm.is-opening-card .dsm-leader { opacity: 0; transition: opacity .6s ease; }
 .dsm.is-opening .dsm-labels { transition: opacity .8s ease; }
+
+/* ------------------------------------------------------------- contacts: status, as in the Contact Index */
+.dsm-facerow img[data-status="deceased"], .dsm-person[data-status="deceased"] img { filter: grayscale(1) brightness(0.45) contrast(1.1); box-shadow: 0 0 0 1.5px #0b0f17, 0 0 0 2.5px rgba(201, 211, 230, 0.45); }
+.dsm-facerow img[data-status="missing"], .dsm-person[data-status="missing"] img { filter: grayscale(0.6) brightness(0.7); box-shadow: 0 0 0 1.5px #0b0f17; outline: 1.5px dashed #ffc98a; outline-offset: 1px; }
+.dsm-facerow img[data-status="detained"] { box-shadow: 0 0 0 1.5px #0b0f17, 0 0 0 2.5px #ff9a6a; }
+.dsm-facerow img[data-status="compromised"] { box-shadow: 0 0 0 1.5px #0b0f17, 0 0 0 2.5px #ff4d5e; }
+.dsm-facerow img[data-status="turned"] { box-shadow: 0 0 0 1.5px #0b0f17, 0 0 0 2.5px #e58ad9; }
+.dsm-person[data-status="deceased"] b { text-decoration: line-through; color: var(--ink-2); }
+.dsm .dsm-dossier .dci-embed { margin-top: 2px; }
+.dsm .dsm-dossier .dci-embed .dci-card { text-align: left; }
