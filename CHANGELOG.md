@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Packaging fix: the 0.1.0 release built no installable zip. Same features as 0.1.0.
+
 ## 0.1.0
 
 First release: **Astrogation**, the 3D map of the Solar System for the Darkstar campaign.
