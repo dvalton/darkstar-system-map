@@ -1,0 +1,14 @@
+import { chromium } from "playwright-core";
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { join, extname } from "node:path";
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
+const server = createServer((req, res) => { const p = join("prototype", new URL(req.url, "http://x").pathname); if (!existsSync(p)) { res.writeHead(404).end(); return; } res.writeHead(200, { "content-type": types[extname(p)] }).end(readFileSync(p)); }).listen(0);
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+page.on("console", (m) => { if (m.type()==="error") console.log("console:", m.text()); });
+await page.goto(`http://localhost:${server.address().port}/index.html?${process.argv[3] ?? ""}${process.argv[4] === "nostill" ? "" : "&still=1"}`);
+await page.waitForFunction(() => document.documentElement.dataset.ready || document.documentElement.dataset.error);
+const r = await page.evaluate(process.argv[2]);
+console.log(JSON.stringify(r));
+await browser.close(); server.close();

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSC Astrogation</title>
+<meta name="claude:search" content="A navigable 3D map of the Solar System in 2527 for a hard science-fiction tabletop campaign. Orbit the Sun, fly to a planet and read site dossiers on a dark navigation-console interface with thin ice-blue lines and monospace labels. Similar to a game galaxy map or an orrery.">
+<link rel="stylesheet" href="dist/map.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #04060a; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #boot { position: fixed; inset: 0; display: grid; place-items: center; font: 12px/1.4 ui-monospace, monospace; letter-spacing: .2em; color: #66728a; text-transform: uppercase; pointer-events: none; }
+  html[data-ready] #boot { display: none; }
+</style>
+</head>
+<body>
+<div id="boot">Acquiring ephemeris…</div>
+<div id="stage"><canvas></canvas><div id="hud"></div></div>
+<script src="dist/app.js"></script>
+</body>
+</html>

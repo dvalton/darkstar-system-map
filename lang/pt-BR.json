@@ -1,0 +1,54 @@
+{
+  "DSM": {
+    "Title": "Astrogation",
+    "Fullscreen": "Tela cheia",
+    "Booting": "Adquirindo efemérides…",
+    "BootFailed": "O Astrogation não conseguiu iniciar: veja o console (F12).",
+    "NeedsCampaignSetting": "O Darkstar System Map precisa do módulo Darkstar Campaign Setting ativo.",
+    "Key": {
+      "open": "Abrir o Astrogation"
+    },
+    "Setting": {
+      "quality": "Qualidade do mapa",
+      "qualityHint": "Qualidade de desenho neste computador. Automática escolhe pela placa de vídeo.",
+      "autoOpen": "Abrir quando o mestre mostrar o mapa",
+      "autoOpenHint": "Quando o mestre usar \"Mostrar a todos\", abrir o Astrogation neste computador.",
+      "scale": "Escala inicial",
+      "scaleHint": "A narrativa comprime as distâncias para caber todos os mundos; a real mostra o vazio."
+    },
+    "Quality": {
+      "auto": "Automática",
+      "low": "Baixa",
+      "medium": "Média",
+      "high": "Alta"
+    },
+    "Scale": {
+      "narrative": "Narrativa",
+      "real": "Escala real"
+    },
+    "Storage": {
+      "weak": "Astrogation: nenhum compêndio do mundo disponível; os dados de locais do mestre ficam num journal só do mestre."
+    },
+    "Party": {
+      "moveTitle": "Mover o grupo",
+      "moveBody": "Mover o grupo para {place}? O Contact Index e a Solar Line vão usar esta posição."
+    },
+    "Trip": {
+      "title": "Aplicar a viagem",
+      "body": "Mover o grupo para {place} e avançar o relógio do mundo em {time}?"
+    },
+    "ShowAll": {
+      "sent": "Sua vista foi enviada a todos os jogadores.",
+      "received": "O mestre está mostrando o mapa: abra o Astrogation para acompanhar."
+    },
+    "Marker": {
+      "title": "Marcador de sessão",
+      "label": "Rótulo",
+      "default": "Nave desconhecida"
+    },
+    "Editor": {
+      "deleteTitle": "Apagar local",
+      "deleteBody": "Apagar {name}? Os jogadores perdem o local do mapa na hora."
+    }
+  }
+}

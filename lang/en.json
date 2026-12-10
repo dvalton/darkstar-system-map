@@ -1,0 +1,54 @@
+{
+  "DSM": {
+    "Title": "Astrogation",
+    "Fullscreen": "Full screen",
+    "Booting": "Acquiring ephemeris…",
+    "BootFailed": "Astrogation could not start: see the console (F12).",
+    "NeedsCampaignSetting": "Darkstar System Map needs the Darkstar Campaign Setting module to be active.",
+    "Key": {
+      "open": "Open Astrogation"
+    },
+    "Setting": {
+      "quality": "Map quality",
+      "qualityHint": "Rendering quality on this computer. Auto picks from your graphics card.",
+      "autoOpen": "Open when the GM shows the map",
+      "autoOpenHint": "When the GM uses \"Show to all\", open Astrogation on this computer.",
+      "scale": "Starting scale",
+      "scaleHint": "Narrative compresses distances so every world fits; true scale shows the emptiness."
+    },
+    "Quality": {
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "Scale": {
+      "narrative": "Narrative",
+      "real": "True scale"
+    },
+    "Storage": {
+      "weak": "Astrogation: no world compendium available; GM site data is stored in a GM-only world journal instead."
+    },
+    "Party": {
+      "moveTitle": "Move the party",
+      "moveBody": "Move the party to {place}? The Contact Index and the Solar Line will use this position."
+    },
+    "Trip": {
+      "title": "Apply the trip",
+      "body": "Move the party to {place} and advance the world clock by {time}?"
+    },
+    "ShowAll": {
+      "sent": "Your view was sent to every player.",
+      "received": "The GM is showing the map: open Astrogation to follow."
+    },
+    "Marker": {
+      "title": "Session marker",
+      "label": "Label",
+      "default": "Unknown vessel"
+    },
+    "Editor": {
+      "deleteTitle": "Delete site",
+      "deleteBody": "Delete {name}? Players lose it from their map at once."
+    }
+  }
+}
