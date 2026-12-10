@@ -71,21 +71,39 @@ async function masterPack() {
   }
 }
 
-let masterDoc = null;
+let masterDoc = null, masterLoading = null;
 
-export async function master() {
-  if (!game.user.isGM) return null;
-  if (masterDoc && !masterDoc._destroyed) return masterDoc;
+/**
+ * The master list's document. Only one lookup runs at a time: two at once (the first-run setup and a hook reacting to
+ * it) used to create two "Master" documents, and a reload could then pick the empty one.
+ */
+export function master() {
+  if (!game.user.isGM) return Promise.resolve(null);
+  if (masterDoc && !masterDoc._destroyed) return Promise.resolve(masterDoc);
+  masterLoading ??= findMaster().finally(() => { masterLoading = null; });
+  return masterLoading;
+}
+
+/** Where saves went last: the Master with sites, most recently modified (older versions could leave a stray empty one). */
+export function pickMaster(docs) {
+  const n = (d) => (d.getFlag(MOD, "places") ?? []).length;
+  const t = (d) => d._stats?.modifiedTime ?? d._stats?.createdTime ?? 0;
+  return [...docs].sort((a, b) => (n(b) > 0) - (n(a) > 0) || t(b) - t(a) || n(b) - n(a))[0] ?? null;
+}
+
+async function findMaster() {
   const pack = await masterPack();
   if (pack) {
     await pack.getIndex();
-    const entry = pack.index.find((e) => e.name === "Master");
-    masterDoc = entry ? await pack.getDocument(entry._id)
-      : await JournalEntry.create({ name: "Master", flags: { [MOD]: { [FLAG]: "master", places: [], schema: SCHEMA } } }, { pack: pack.collection });
+    const entries = pack.index.filter((e) => e.name === "Master");
+    const docs = (await Promise.all(entries.map((e) => pack.getDocument(e._id)))).filter(Boolean);
+    if (docs.length > 1) console.warn(`${MOD} | ${docs.length} "Master" documents in the Astrogation (GM) compendium; using the one with the latest sites`);
+    masterDoc = pickMaster(docs)
+      ?? await JournalEntry.create({ name: "Master", flags: { [MOD]: { [FLAG]: "master", places: [], schema: SCHEMA } } }, { pack: pack.collection });
     return masterDoc;
   }
   ui.notifications?.warn(game.i18n.localize("DSM.Storage.weak"));
-  masterDoc = game.journal.find((j) => marker(j) === "master-fallback")
+  masterDoc = pickMaster(game.journal.filter((j) => marker(j) === "master-fallback"))
     ?? await JournalEntry.create({ name: "Astrogation (GM)", ownership: { default: NONE },
       flags: { [MOD]: { [FLAG]: "master-fallback", places: [], schema: SCHEMA } } });
   return masterDoc;
@@ -140,8 +158,11 @@ export async function savePlaces(list) {
 
 /** First run (lead GM): the 36 approved sites become the master list. */
 export async function seed() {
-  if (!isLeadGM() || game.settings.get(MOD, "seeded")) return false;
+  if (!isLeadGM()) return false;
   const existing = await loadPlaces();
+  // an empty master list after seeding means it was lost (a deleted compendium, or the stray empty "Master" of 0.x-1.0):
+  // the setting's sites come back; a GM who wants none can hide them
+  if (game.settings.get(MOD, "seeded") && existing.length) return false;
   if (!existing.length) await savePlaces(PLACES.map((p) => { const { party, ...rest } = p; void party; return rest; }));
   else await publish(existing);
   await game.settings.set(MOD, "seeded", true);

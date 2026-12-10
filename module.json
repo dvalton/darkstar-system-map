@@ -2,7 +2,7 @@
   "id": "darkstar-system-map",
   "title": "Darkstar System Map",
   "description": "Astrogation: a 3D map of the Solar System of 2526–2529 for the Darkstar campaign. Real orbits from JPL elements, every site of the setting with dossiers, light lag, flip-and-burn route planning, GM secrets, live contact whereabouts from the Contact Index and a party position shared with the other Darkstar modules.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "authors": [
     {
       "name": "dvalton"
@@ -48,5 +48,5 @@
   "readme": "https://github.com/dvalton/darkstar-system-map/blob/main/README.md",
   "license": "LICENSE",
   "manifest": "https://github.com/dvalton/darkstar-system-map/releases/latest/download/module.json",
-  "download": "https://github.com/dvalton/darkstar-system-map/releases/download/v1.0.1/darkstar-system-map.zip"
+  "download": "https://github.com/dvalton/darkstar-system-map/releases/download/v1.0.2/darkstar-system-map.zip"
 }

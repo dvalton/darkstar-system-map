@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- **Fix: the GM saw planets and moons but none of the setting's sites.** On a world's first run, the map could create its GM list twice at the same moment; after a reload it picked the empty copy. The map now creates it once, picks the copy that holds the sites (the most recently saved) and, if the GM's list ever comes back empty, restores the setting's sites. Players were not affected.
+
 ## 1.0.1
 
 - **The threat isn't named before an exact date.** With no forecast or with an arrival window, the map calls it an **Unknown incoming object** (label, dossier, session opening). It becomes the **Stranglet** only once the GM publishes an exact date on the Solar Line, as on the strip.

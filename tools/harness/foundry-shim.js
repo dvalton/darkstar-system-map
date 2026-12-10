@@ -24,7 +24,19 @@
     async createEmbeddedDocuments(_t, arr) { for (const d of arr) this.pages.push(new Doc(d, this)); }
   }
   const journals = [];
-  window.JournalEntry = { create: async (d) => { const j = new Journal(d); journals.push(j); return j; } };
+  // world compendiums, as Foundry keeps them (the GM's master list lives in one): ?packs=0 makes creation fail
+  const packs = new Map();
+  class Pack {
+    constructor(meta) { this.metadata = meta; this.collection = `world.${meta.name}`; this.docs = []; this.index = []; }
+    async configure() {}
+    async getIndex() { this.index = this.docs.map((d) => ({ _id: d.id, name: d.name })); return this.index; }
+    async getDocument(id) { return this.docs.find((d) => d.id === id) ?? null; }
+  }
+  window.JournalEntry = { create: async (d, o = {}) => {
+    const j = new Journal(d);
+    if (o.pack) { packs.get(o.pack).docs.push(j); return j; }
+    journals.push(j); return j;
+  } };
   const notes = [];
   window.ui = { notifications: { info: (m) => notes.push(["info", m]), warn: (m) => notes.push(["warn", m]), error: (m) => notes.push(["error", m]) } };
   window.__notes = notes;
@@ -69,7 +81,10 @@
   window.foundry = {
     applications: { api: { ApplicationV2, DialogV2 } },
     utils: { escapeHTML: (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), randomID: (k = 8) => Math.random().toString(36).slice(2, 2 + k) },
-    documents: { collections: { CompendiumCollection: { createCompendium: async () => { throw new Error("no compendiums in the harness"); } } } }
+    documents: { collections: { CompendiumCollection: { createCompendium: async (meta) => {
+      if (qs.get("packs") === "0") throw new Error("no compendiums");
+      const p = new Pack(meta); packs.set(p.collection, p); return p;
+    } } } }
   };
   const settings = new Map(), registered = {};
   const CS = "darkstar-campaign-setting", MOD = "darkstar-system-map";
@@ -84,7 +99,7 @@
   const lang = qs.get("lang") ?? "en";
   window.game = {
     ready: false, user: { id: isGM ? "gm" : "u1", isGM }, users: Object.assign([], { activeGM: { isSelf: isGM } }),
-    journal: journals, packs: { get: () => null },
+    journal: journals, packs: { get: (id) => packs.get(id) ?? null },
     i18n: { lang, localize: (k) => get(window.__lang ?? {}, k) ?? k, format: (k, d) => (get(window.__lang ?? {}, k) ?? k).replace(/\{(\w+)\}/g, (m, x) => d?.[x] ?? m) },
     modules: new Map([[MOD, { active: true }], [CS, { active: true, api: {
       contacts: { list: async () => (isGM ? window.__contacts : window.__contacts.map((c) => ({ id: c.id, name: c.name, img: c.img, fields: { role: { value: c.role }, place: c.tier >= 2 ? { value: c.place } : { redacted: "m" } } }))) },
